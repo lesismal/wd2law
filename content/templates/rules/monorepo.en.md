@@ -1,0 +1,3 @@
+- Each task names the package(s) it touches; don't change unrelated packages in the same commit.
+- Shared code changes must run tests of all dependents: `{{test}}`.
+- Cross-package interface changes need a `wd2law decide` record.

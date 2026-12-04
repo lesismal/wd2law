@@ -1,0 +1,4 @@
+- Config via environment/config files, never hard-coded secrets; never commit credentials.
+- Every endpoint/handler change has tests; run `{{test}}` before done.
+- Schema/protocol changes need a migration plan and a `wd2law decide` record.
+- Log errors with context; keep graceful shutdown and timeouts on all I/O.

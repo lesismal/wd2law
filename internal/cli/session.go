@@ -1,0 +1,487 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/lesismal/wd2law/internal/store"
+)
+
+func init() {
+	reg("session", "start [<task>...] [-m intent] | checkpoint -m \"progress\" [--next a;b] [--blocker T] | resume <id> | pause | close [-m summary] | list [--archived] | show [<id>]", cmdSession)
+	reg("done", "[<task>] [-m summary] [--keep]   finish task, close + archive session, print cleanup list", cmdDone)
+	reg("save", "[-m note] [--code] [--push] [--no-commit]   write handoff.md and commit .wd2law/", cmdSave)
+	reg("clean", "[--days 14] [--dry-run]   archive stale sessions, prune local state", cmdClean)
+}
+
+func splitNext(vs []string) []string {
+	var out []string
+	for _, v := range vs {
+		for _, p := range strings.Split(v, ";") {
+			if p = strings.TrimSpace(p); p != "" {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+func (e *Env) currentSession(s *store.Store, id string) (*store.Session, error) {
+	if id == "" {
+		id = s.CurrentSession()
+	}
+	if id == "" {
+		return nil, fmt.Errorf("%s", e.t("no current session on this device (see `wd2law context`)", "本设备没有当前 session（见 `wd2law context`）"))
+	}
+	return s.Session(id)
+}
+
+func logLine(s *store.Store, kind, msg string) string {
+	return fmt.Sprintf("- %s %s %s/%s: %s", store.Now().Format("01-02 15:04"), kind, s.MemberID(), s.Who.Actor(), strings.TrimSpace(msg))
+}
+
+func cmdSession(e *Env) error {
+	s, err := e.open()
+	if err != nil {
+		return err
+	}
+	a := e.Args
+	switch e.pos(0) {
+	case "start":
+		if cur := s.CurrentSession(); cur != "" && !a.Bool("force") {
+			return fmt.Errorf("%s %s", e.t("current session still open:", "当前 session 仍未结束："), cur+e.t(" (close it, or --force)", "（先 close，或加 --force）"))
+		}
+		var tasks []*store.Task
+		for _, id := range e.Args.Pos[1:] {
+			t, err := s.Task(id)
+			if err != nil {
+				return err
+			}
+			tasks = append(tasks, t)
+		}
+		if len(tasks) == 0 && !a.Has("msg") {
+			if t := nextTask(s); t != nil {
+				tasks = append(tasks, t)
+			}
+		}
+		intent := a.Str("msg")
+		x := &store.Session{Meta: s.NewMeta(store.NewSessionID(), "", store.SessOpen),
+			Actor: s.Who.Actor(), Device: s.Who.Device, Branch: s.Who.Branch}
+		x.Owner = s.MemberID()
+		s.AgentID()
+		x.StartedAt = x.CreatedAt
+		var warn []string
+		for _, t := range tasks {
+			x.Tasks = append(x.Tasks, t.ID)
+			if intent == "" {
+				intent = t.Title
+			}
+			st := map[string]string{}
+			for _, d := range t.Deps {
+				if dt, err := s.Task(d); err == nil {
+					st[d] = dt.Status
+				}
+				if st[d] != store.TaskDone && st[d] != store.TaskDropped {
+					warn = append(warn, fmt.Sprintf("%s waits on %s [%s]", t.ID, d, st[d]))
+				}
+			}
+			if t.Status == store.TaskTodo || t.Status == store.TaskBlocked {
+				if err := setTaskStatus(s, t, store.TaskDoing, "session "+x.ID); err != nil {
+					return err
+				}
+			}
+		}
+		x.Intent, x.Title = intent, intent
+		x.Body = "## Log\n" + logLine(s, "start", intent)
+		if err := s.SaveSession(x); err != nil {
+			return err
+		}
+		s.SetCurrentSession(x.ID)
+		_ = s.Emit("session.start", x.ID, "", store.SessOpen, strings.Join(x.Tasks, ","))
+		writeOverview(s)
+		e.printf("session %s · %s · %s\n", x.ID, strings.Join(x.Tasks, ","), intent)
+		for _, t := range tasks {
+			printTaskBrief(e, t)
+		}
+		for _, w := range warn {
+			e.printf("⚠ %s\n", w)
+		}
+		if out := gitStatusShort(s.Root); out != "" {
+			e.printf("⚠ %s %d\n", e.t("uncommitted changes in working tree:", "工作区有未提交改动："), strings.Count(out, "\n")+1)
+		}
+	case "checkpoint", "cp":
+		x, err := e.currentSession(s, a.Str("id"))
+		if err != nil {
+			return err
+		}
+		autoSync(s)
+		msg := a.Str("msg")
+		if msg == "" {
+			return badUsage("checkpoint needs -m \"progress\"")
+		}
+		x.Last = msg
+		if a.Has("next") {
+			x.Next = splitNext(a.Raw("next"))
+		}
+		if a.Has("blocker") {
+			x.Blockers = splitNext(a.Raw("blocker"))
+		}
+		x.Status = store.SessOpen
+		x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "checkpoint", msg)
+		if err := s.SaveSession(x); err != nil {
+			return err
+		}
+		_ = s.Emit("session.checkpoint", x.ID, "", "", msg)
+		e.printf("checkpoint %s · %s\n", x.ID, oneLine(msg, 80))
+	case "resume":
+		x, err := s.Session(e.pos(1))
+		if err != nil {
+			return err
+		}
+		if x.Archived {
+			return fmt.Errorf("session %s is archived", x.ID)
+		}
+		from := x.Status
+		x.Status = store.SessOpen
+		x.Device, x.Branch = s.Who.Device, s.Who.Branch
+		x.Actor = s.Who.Actor()
+		x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "resume", "on "+s.Who.Device)
+		if err := s.SaveSession(x); err != nil {
+			return err
+		}
+		s.SetCurrentSession(x.ID)
+		_ = s.Emit("session.resume", x.ID, from, store.SessOpen, s.Who.Device)
+		e.printf("session %s resumed · %s\n", x.ID, x.Intent)
+		if x.Last != "" {
+			e.printf("last: %s\n", x.Last)
+		}
+		if len(x.Next) > 0 {
+			e.printf("next: %s\n", strings.Join(x.Next, "; "))
+		}
+	case "pause":
+		x, err := e.currentSession(s, a.Str("id"))
+		if err != nil {
+			return err
+		}
+		x.Status = store.SessPaused
+		if m := a.Str("msg"); m != "" {
+			x.Last = m
+			x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "pause", m)
+		}
+		if err := s.SaveSession(x); err != nil {
+			return err
+		}
+		s.SetCurrentSession("")
+		_ = s.Emit("session.status", x.ID, store.SessOpen, store.SessPaused, a.Str("msg"))
+		e.printf("session %s paused\n", x.ID)
+	case "close":
+		x, err := e.currentSession(s, e.pos(1))
+		if err != nil {
+			return err
+		}
+		if err := closeSession(s, x, a.Str("msg"), !a.Bool("keep")); err != nil {
+			return err
+		}
+		writeOverview(s)
+		e.printf("session %s closed · %s\n", x.ID, store.FmtMinutes(store.Minutes(x.StartedAt, x.FinishedAt)))
+	case "list", "":
+		xs, err := s.Sessions(a.Bool("archived"))
+		if err != nil {
+			return err
+		}
+		if a.Bool("json") {
+			return e.jsonOut(xs)
+		}
+		cur := s.CurrentSession()
+		for _, x := range xs {
+			mark := " "
+			if x.ID == cur {
+				mark = "*"
+			}
+			e.printf("%s%s [%s] @%s %s %s · %s · %s\n", mark, x.ID, x.Status, x.Owner, x.Actor, x.Device, strings.Join(x.Tasks, ","), oneLine(x.Intent, 60))
+		}
+	case "show":
+		x, err := e.currentSession(s, e.pos(1))
+		if err != nil {
+			return err
+		}
+		if a.Bool("json") {
+			return e.jsonOut(x)
+		}
+		e.printf("%s [%s] @%s %s %s %s · since %s\nintent: %s\ntasks: %s\n", x.ID, x.Status, x.Owner, x.Actor, x.Device, x.Branch,
+			short(x.StartedAt), x.Intent, strings.Join(x.Tasks, ","))
+		if x.Last != "" {
+			e.printf("last: %s\n", x.Last)
+		}
+		if len(x.Next) > 0 {
+			e.printf("next: %s\n", strings.Join(x.Next, "; "))
+		}
+		if len(x.Blockers) > 0 {
+			e.printf("blockers: %s\n", strings.Join(x.Blockers, "; "))
+		}
+		if a.Bool("all") {
+			e.printf("%s\n", x.Body)
+		}
+	default:
+		return badUsage("unknown session action %q", e.pos(0))
+	}
+	return nil
+}
+
+func closeSession(s *store.Store, x *store.Session, summary string, archive bool) error {
+	autoSync(s) // count usage while the session is still open
+	from := x.Status
+	x.Status = store.SessClosed
+	x.FinishedAt = store.NowStr()
+	x.Actual = store.FmtMinutes(store.Minutes(x.StartedAt, x.FinishedAt))
+	if summary != "" {
+		x.Last = summary
+	}
+	x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "close", summary)
+	if summary != "" {
+		x.Body += "\n\n## Summary\n" + summary
+	}
+	if err := s.SaveSession(x); err != nil {
+		return err
+	}
+	_ = s.Emit("session.close", x.ID, from, store.SessClosed, summary)
+	if s.CurrentSession() == x.ID {
+		s.SetCurrentSession("")
+	}
+	if archive {
+		return s.ArchiveSession(x)
+	}
+	return nil
+}
+
+func cmdDone(e *Env) error {
+	s, err := e.open()
+	if err != nil {
+		return err
+	}
+	a := e.Args
+	x, _ := e.currentSession(s, "")
+	var ids []string
+	if len(a.Pos) > 0 {
+		ids = upper(append([]string{}, a.Pos...))
+	} else if x != nil {
+		ids = x.Tasks
+	}
+	if len(ids) == 0 && x == nil {
+		return fmt.Errorf("%s", e.t("nothing to finish: give a task id or start a session", "没有可完成的对象：请指定任务或先开始 session"))
+	}
+	summary := a.Str("msg")
+	for _, id := range ids {
+		t, err := s.Task(id)
+		if err != nil {
+			return err
+		}
+		if t.Status == store.TaskDone {
+			e.printf("%s %s\n", t.ID, e.t("already done", "已是完成状态"))
+			continue
+		}
+		if summary != "" {
+			t.Body = strings.TrimSpace(t.Body) + fmt.Sprintf("\n\n- %s %s: %s", store.Now().Format("2006-01-02 15:04"), s.MemberID(), summary)
+		}
+		if err := setTaskStatus(s, t, store.TaskDone, summary); err != nil {
+			return err
+		}
+		e.printf("✓ %s %s · %s\n", t.ID, t.Title, t.Actual)
+	}
+	// close the session when all its tasks are finished
+	if x != nil {
+		open := 0
+		for _, id := range x.Tasks {
+			if t, err := s.Task(id); err == nil && t.Status != store.TaskDone && t.Status != store.TaskDropped {
+				open++
+			}
+		}
+		if open == 0 {
+			if err := closeSession(s, x, summary, !a.Bool("keep")); err != nil {
+				return err
+			}
+			e.printf("session %s %s\n", x.ID, e.t("closed and archived", "已关闭并归档"))
+		} else {
+			e.printf("session %s %s (%d %s)\n", x.ID, e.t("stays open", "保持打开"), open, e.t("tasks left", "个任务未完成"))
+		}
+	}
+	writeOverview(s)
+	// cleanup checklist for the agent: things only it can judge
+	e.printf("%s\n", e.t("cleanup (do what applies, then `wd2law save`):", "收尾清理（按需执行，然后 `wd2law save`）："))
+	if out := gitStatusShort(s.Root); out != "" {
+		e.printf("- %s\n", e.t("uncommitted changes: review and commit them", "有未提交改动：检查并提交"))
+	}
+	if br := s.Who.Branch; br != "" && br != s.Project.Conventions["branch"] && s.Project.Conventions["branch"] != "" {
+		e.printf("- %s %s\n", e.t("feature branch: merge/PR, then delete it:", "功能分支：合并或提 PR 后删除："), br)
+	}
+	if out := git(s.Root, "worktree", "list"); strings.Count(out, "\n") > 0 {
+		e.printf("- %s\n", e.t("extra git worktrees exist: remove ones for finished work (`git worktree list`)", "存在额外 git worktree：移除已完成工作的（`git worktree list`）"))
+	}
+	if out := git(s.Root, "stash", "list"); out != "" {
+		e.printf("- %s\n", e.t("git stash not empty: drop stale stashes", "git stash 非空：清理过期 stash"))
+	}
+	e.printf("- %s\n", e.t("remove temp/scratch files, debug logs and test artifacts you created", "删除你创建的临时文件、调试日志、测试产物"))
+	if t := nextTask(s); t != nil {
+		e.printf("next todo: %s %s\n", t.ID, t.Title)
+	}
+	return nil
+}
+
+func gitStatusShort(root string) string {
+	out := git(root, "status", "--porcelain", "--", ".", ":(exclude).wd2law")
+	return out
+}
+
+type handoff struct {
+	CreatedAt string   `yaml:"created_at"`
+	CreatedBy string   `yaml:"created_by"`
+	Actor     string   `yaml:"actor"`
+	Device    string   `yaml:"device"`
+	Branch    string   `yaml:"branch,omitempty"`
+	Commit    string   `yaml:"commit,omitempty"`
+	Note      string   `yaml:"note,omitempty"`
+	Sessions  []string `yaml:"sessions,omitempty"`
+}
+
+func cmdSave(e *Env) error {
+	s, err := e.open()
+	if err != nil {
+		return err
+	}
+	a := e.Args
+	autoSync(s)
+	h := handoff{CreatedAt: store.NowStr(), CreatedBy: s.MemberID(), Actor: s.Who.Actor(), Device: s.Who.Device,
+		Branch: s.Who.Branch, Commit: git(s.Root, "rev-parse", "--short", "HEAD"), Note: a.Str("msg")}
+	var b strings.Builder
+	xs, _ := s.Sessions(false)
+	for _, x := range xs {
+		h.Sessions = append(h.Sessions, x.ID)
+		fmt.Fprintf(&b, "## %s [%s] %s\n", x.ID, x.Status, x.Intent)
+		fmt.Fprintf(&b, "- by %s (%s) on %s, since %s, tasks %s\n", x.Owner, x.Actor, x.Device, short(x.StartedAt), strings.Join(x.Tasks, ","))
+		if x.Last != "" {
+			fmt.Fprintf(&b, "- last: %s\n", x.Last)
+		}
+		for _, n := range x.Next {
+			fmt.Fprintf(&b, "- next: %s\n", n)
+		}
+		for _, bl := range x.Blockers {
+			fmt.Fprintf(&b, "- blocker: %s\n", bl)
+		}
+		b.WriteString("\n")
+	}
+	if t := nextTask(s); t != nil {
+		fmt.Fprintf(&b, "Next todo: %s %s\n", t.ID, t.Title)
+	}
+	if err := store.WriteDoc(s.Path("handoff.md"), h, b.String()); err != nil {
+		return err
+	}
+	_ = s.Emit("save", "", "", "", h.Note)
+	writeOverview(s)
+	e.printf("handoff.md %s\n", e.t("written", "已写入"))
+	if a.Bool("no-commit") {
+		return nil
+	}
+	if git(s.Root, "rev-parse", "--is-inside-work-tree") != "true" {
+		e.printf("%s\n", e.t("not a git repository: nothing committed", "不是 git 仓库：未提交"))
+		return nil
+	}
+	paths := []string{store.DirName}
+	for _, f := range rulesFiles(s.Project.Agents) {
+		if _, err := os.Stat(filepath.Join(s.Root, f)); err == nil {
+			paths = append(paths, f)
+		}
+	}
+	if a.Bool("code") {
+		paths = []string{"-A"}
+	}
+	if out, err := runGit(s.Root, append([]string{"add"}, paths...)...); err != nil {
+		return fmt.Errorf("git add: %s", out)
+	}
+	if git(s.Root, "diff", "--cached", "--name-only") == "" {
+		e.printf("%s\n", e.t("nothing new to commit", "没有新的内容需要提交"))
+	} else {
+		msg := "wd2law: save"
+		if h.Note != "" {
+			msg += " — " + oneLine(h.Note, 60)
+		}
+		msg += fmt.Sprintf("\n\nby %s (%s) on %s", h.CreatedBy, h.Actor, h.Device)
+		commitArgs := []string{"commit", "-m", msg}
+		if !a.Bool("code") {
+			commitArgs = append(commitArgs, "--")
+			commitArgs = append(commitArgs, paths...)
+		}
+		if out, err := runGit(s.Root, commitArgs...); err != nil {
+			return fmt.Errorf("git commit: %s", out)
+		}
+		e.printf("committed %s\n", git(s.Root, "rev-parse", "--short", "HEAD"))
+	}
+	if a.Bool("push") {
+		if out, err := runGit(s.Root, "push"); err != nil {
+			return fmt.Errorf("git push: %s", out)
+		}
+		e.printf("pushed\n")
+	} else if out := git(s.Root, "status", "-sb"); strings.Contains(out, "ahead") {
+		e.printf("%s\n", e.t("not pushed (use --push to share with other devices)", "未推送（加 --push 才能让其他设备拉取）"))
+	}
+	return nil
+}
+
+func runGit(root string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = root
+	b, err := cmd.CombinedOutput()
+	return strings.TrimSpace(string(b)), err
+}
+
+func cmdClean(e *Env) error {
+	s, err := e.open()
+	if err != nil {
+		return err
+	}
+	daysN := 14
+	if v := e.Args.Str("days"); v != "" {
+		fmt.Sscan(v, &daysN)
+	}
+	dry := e.Args.Bool("dry-run")
+	xs, err := s.Sessions(false)
+	if err != nil {
+		return err
+	}
+	cut := store.Now().Add(-time.Duration(daysN) * 24 * time.Hour)
+	n := 0
+	for _, x := range xs {
+		t, ok := store.ParseTime(x.UpdatedAt)
+		stale := x.Status == store.SessClosed || (ok && t.Before(cut))
+		if !stale {
+			continue
+		}
+		n++
+		e.printf("archive %s [%s] %s · %s\n", x.ID, x.Status, short(x.UpdatedAt), oneLine(x.Intent, 50))
+		if dry {
+			continue
+		}
+		if x.Status != store.SessClosed {
+			if err := closeSession(s, x, "auto-archived by wd2law clean (stale)", true); err != nil {
+				return err
+			}
+		} else if err := s.ArchiveSession(x); err != nil {
+			return err
+		}
+	}
+	tmps, _ := filepath.Glob(s.Path("*", "*.tmp"))
+	for _, f := range tmps {
+		if !dry {
+			os.Remove(f)
+		}
+		n++
+	}
+	if !dry {
+		writeOverview(s)
+	}
+	e.printf("%d %s\n", n, e.t("item(s) cleaned", "项已清理"))
+	return nil
+}

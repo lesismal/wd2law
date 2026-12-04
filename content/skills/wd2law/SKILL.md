@@ -1,0 +1,29 @@
+---
+name: wd2law
+description: Project management through the wd2law CLI — roadmap, milestones, tasks, work sessions, handoffs between devices/agents, progress. Use when the repo has a .wd2law/ directory, or the user mentions wd2law, roadmap, dev-plan, milestones, progress, handoff, or continuing previous work.
+---
+# wd2law
+
+State lives in `.wd2law/` and changes only through the `wd2law` CLI. Never read or edit those files directly: the CLI prints exactly what you need, compactly. Reply to the user in the project's language (`wd2law context` shows the project).
+
+Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law session checkpoint -m "..." --next "a;b"` → `wd2law done -m "..."` (then do its cleanup list) → `wd2law save`.
+
+| need | command |
+|---|---|
+| where are we / resume | `wd2law context`, `wd2law status` |
+| milestones | `wd2law ms add "T" --due D --owner who`, `ms set M --status S`, `ms show M` |
+| tasks | `wd2law task add M "T" --due D --accept "..."`, `task set ID --status S --note "..."`, `task show ID`, `task next` |
+| many at once | `wd2law plan import -` (outline on stdin) |
+| decisions | `wd2law decide "T" --context .. --decision .. --consequences ..` |
+| history | `wd2law log -n 20 [--id X]` |
+| token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
+| report / slides | `wd2law report` (see the wd2law-report skill) |
+
+Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).
+
+Read only when needed:
+- `references/planning.md` — splitting work, acceptance criteria, `plan import` format
+- `references/session.md` — session lifecycle and cleanup rules
+- `references/handoff.md` — what a good checkpoint/handoff contains
+- `references/data.md` — file layout and fields (debugging only)
+- `commands/<name>.md` — when the user types `wd2law-<name>` and your agent has no slash command for it

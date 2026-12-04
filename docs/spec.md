@@ -1,0 +1,95 @@
+# wd2law data spec (schema v1)
+
+## Scopes
+
+| scope | location | content |
+|---|---|---|
+| global | `~/.wd2law/` (`$WD2LAW_HOME`) | `projects.json` registry, `installed.json` install manifest, `skills/` for agents without native skills, `reports/` portfolio decks |
+| project | `<repo>/.wd2law/` | everything below |
+
+The project is found by walking up from the current directory to the nearest `.wd2law/project.yaml`.
+
+## Layout
+
+```
+.wd2law/
+  project.yaml                 project
+  README.md                    generated overview (never edit)
+  plans/<M>/_milestone.md      milestone
+  plans/<M>/T<nn>.md           task <M>-T<nn>
+  sessions/active/<S>.md       open / paused session
+  sessions/archive/YYYY-MM/    closed sessions
+  decisions/D<nnn>-<slug>.md   ADR
+  handoff.md                   last handoff (wd2law save)
+  events/YYYY-MM.jsonl         append-only event log
+  usage/<device>/YYYY-MM.jsonl token usage, appended only by that device
+  rules/project.md             project rules (synced into CLAUDE.md / AGENTS.md / GEMINI.md)
+  reports/                     generated reports       (git-ignored)
+  local/state.json             this device's current session (git-ignored)
+  local/usage-cursor.json      what this device has already counted (git-ignored)
+```
+
+One record per file and a monthly append-only log keep git merges between devices conflict-free in practice. `wd2law` tolerates conflict markers in the event log.
+
+## Records
+
+Markdown files with YAML frontmatter. Every record carries the common fields:
+
+| field | meaning |
+|---|---|
+| `id`, `title`, `status` | identity and state |
+| `owner`, `assignees`, `reviewer` | people (member ids) |
+| `planned_start`, `due` | plan, `YYYY-MM-DD` |
+| `started_at`, `finished_at` | actual, RFC 3339 with offset |
+| `estimate`, `actual` | e.g. `4h`, `1h30m` (actual is computed from sessions) |
+| `refs` | related ids, commits, PRs, URLs |
+| `created_at`, `created_by`, `updated_at`, `updated_by` | stamped by the CLI |
+
+Extra fields: milestone `order`; task `milestone`, `deps`, `actual_min`; session `intent`, `tasks`, `actor`, `device`, `branch`, `last`, `next`, `blockers`.
+
+Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <member>: text`.
+
+## IDs
+
+Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; decisions `D001, …`.
+
+## State machines
+
+- milestone: `planned → active → done | dropped` — automatic: first task started → active; all tasks done/dropped → done; a task reopened → active.
+- task: `todo → doing → review → done`, plus `blocked`, `dropped`. Entering doing stamps `started_at` and defaults owner/assignee to the actor's human; done stamps `finished_at` and `actual`.
+- session: `open ⇄ paused → closed → archived`. One current session per device.
+- decision: `proposed → accepted → superseded`.
+
+## People and actors
+
+`project.yaml` `members`: `{id, name, kind: human|agent, role}`. The human is the git `user.name`; the agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi). Agents get ids `agent:<name>` and are counted separately in reports.
+
+## Events
+
+`{ts, by, actor, device, branch, kind, id, from, to, note}` — `by` is the human member, `actor` is `human` or `agent:<name>`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `save`, `report`. Reports derive contributions from events and session durations.
+
+## Token usage
+
+`wd2law tokens sync` reads the agents' own local logs and records only counts and touched file paths, never message content. It runs automatically on `session checkpoint|pause|close`, `done`, `save`, `report` and `tokens`. Set `WD2LAW_NO_USAGE=1` to turn that off.
+
+| agent | source | granularity |
+|---|---|---|
+| Claude Code | `~/.claude/projects/<encoded cwd>/**/*.jsonl` (`$CLAUDE_CONFIG_DIR`) | per model call, deduplicated by message id; files from tool inputs |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl[.zst]`, `archived_sessions/` (`$CODEX_HOME`) | per `token_count` event; files from `apply_patch` |
+| Hermes | `~/.hermes/state.db` `sessions` table via the `sqlite3` CLI (`$HERMES_HOME`) | per session, as deltas between syncs |
+| others | `wd2law tokens add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]` | manual |
+
+Only calls whose working directory is inside the project count. A per-device cursor makes syncs incremental and repeatable without double counting.
+
+Record (hourly aggregate): `{ts, agent, src, model, by, device, branch, session, tasks, ms, module, in, out, cr, cw, reason, n, manual}`. `in` is uncached input; `cr`/`cw` are cache reads and writes; total = in + out + cr + cw.
+
+Attribution:
+- **person**: the owner of the wd2law session running on this device at that time, otherwise the device's git user.
+- **session, tasks, milestone**: that session, its tasks and the first task's milestone. Usage is split evenly when a session covers several tasks.
+- **module**: files touched in the same user turn, mapped through `project.yaml` `modules: {name: [globs]}`. Otherwise the folder is used: the top-level folder, or two levels under `internal/`, `pkg/`, `cmd/`, `src/`, `apps/`, `packages/` and similar. Usage is split evenly over the modules in a turn. Turns without files are recorded as `-` (unattributed).
+
+Cost: optional `pricing: {<model prefix>: {in, out, cache_read, cache_write}}` in USD per million tokens. wd2law ships no default prices.
+
+## Time
+
+`WD2LAW_NOW` (RFC 3339) overrides the clock — for tests, demos and back-filling past work.

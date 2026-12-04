@@ -1,0 +1,3 @@
+- Keep changes small and focused; one task per session, one concern per commit.
+- Run `{{test}}` before marking a task done; never mark done with failing checks.
+- Record non-obvious design choices with `wd2law decide`.

@@ -1,0 +1,3 @@
+- Flags and output format are a contract; changing them needs a `wd2law decide` record.
+- Errors go to stderr with a non-zero exit code; stdout stays machine-readable.
+- `--help` stays accurate; run `{{test}}` before done.

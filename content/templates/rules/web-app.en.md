@@ -1,0 +1,4 @@
+- Components small and reusable; follow the existing styling system, no ad-hoc colors.
+- Check UI changes in a browser (light/dark, narrow width) before done; run `{{test}}`.
+- Accessibility: labels, alt text, keyboard reachable.
+- New dependencies need a `wd2law decide` record (bundle size matters).

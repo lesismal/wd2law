@@ -1,0 +1,78 @@
+# wd2law
+
+**w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi and Hermes the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
+
+- **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine.
+- **Who, when, where.** Every record and event carries times, the human, the agent, the device and the branch.
+- **Token accounting.** `wd2law tokens` reads Claude Code, Codex and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
+- **Cheap on tokens.** About 5 lines of workflow rules, 2 skills that load details only when needed, and short command prompts. The CLI prints only what the agent needs (`wd2law context`), and it computes all numbers and charts itself.
+- **Slide-ready reports.** `wd2law report` writes a 16:9 HTML deck with these slides:
+  - KPIs
+  - milestone flow
+  - Gantt chart (plan vs actual)
+  - burndown
+  - task table
+  - contributions (people and agents)
+  - token usage
+  - risks
+  - summary
+
+  It also writes each chart as an SVG for PowerPoint, plus Markdown/Mermaid and CSV.
+
+## Install
+
+```bash
+git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
+```
+
+The script builds the CLI with Go 1.22+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. `wd2law uninstall` removes only the files wd2law wrote.
+
+| agent | commands | skills |
+|---|---|---|
+| Claude Code | `/wd2law-*` | `~/.claude/skills` |
+| Codex (and T3 Code) | `/prompts:wd2law-*` | `~/.codex/skills` |
+| Gemini CLI | `/wd2law-*` (TOML) | via `~/.wd2law/skills` |
+| Cursor, OpenCode | `/wd2law-*` | via `~/.wd2law/skills` |
+| pi | `/wd2law-*` | `~/.pi/agent/skills` |
+| Hermes | say `wd2law-<name>` | `~/.hermes/skills/wd2law` |
+
+## Use
+
+In your agent, inside a repo:
+
+| command | what it does |
+|---|---|
+| `/wd2law-init` | asks the project type, language and agents, then writes `.wd2law/` and the rules block in `CLAUDE.md`/`AGENTS.md`; for existing code it can draft a roadmap |
+| `/wd2law-roadmap`, `/wd2law-plan` | milestones, then tasks with acceptance criteria |
+| `/wd2law-start`, `/wd2law-continue` | start or resume work; continue checks first whether the task is already done |
+| `/wd2law-checkpoint` | saves progress before a pause or a switch |
+| `/wd2law-done` | verifies the task, marks it done, archives the session and lists cleanup |
+| `/wd2law-save` | writes a handoff and commits `.wd2law/` (`--push` to share) |
+| `/wd2law-status`, `/wd2law-report` | progress view, or a report deck |
+| `/wd2law-tokens` | token usage by person, agent, model, module, milestone, task or day |
+| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-rules` | review, ADRs, upkeep |
+
+The CLI works on its own too:
+
+```bash
+wd2law init --lang en --type service --agents claude,codex
+wd2law ms add "Core API" --due 2026-12-20 --owner alice
+wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
+wd2law session start M0-T01
+wd2law session checkpoint -m "handler + tests done" --next "wire auth;load test"
+wd2law done -m "orders shipped"
+wd2law save --push
+wd2law tokens --by person,module --since 2026-12-01
+wd2law report --since 2026-12-01 --open
+wd2law status --all            # every registered project
+```
+
+Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)). The data format is described in [docs/spec.md](docs/spec.md).
+
+## Develop
+
+```bash
+go test ./...
+```
+
+[ROADMAP.md](ROADMAP.md) and [DEVPLAN.md](DEVPLAN.md) describe the direction. Progress is tracked with wd2law itself in `.wd2law/`.

@@ -1,0 +1,3 @@
+- Write for the reader: lead with the conclusion, then details; keep terms consistent.
+- Every claim with a number or fact has a source; mark uncertainty explicitly.
+- Check links and build/preview (`{{build}}`) before done.
