@@ -1,248 +1,250 @@
-# wd2law Roadmap（草案，待审核）
+# wd2law Roadmap (Draft, pending review)
 
-> wd2law = **w**or**d** **to** **law**：把"口头约定"变成 agent 必须遵守的"法"。
-> 它是一组 skills + commands + 一个轻量 CLI，帮助大模型 agent 做工程/项目管理：
-> 规划 → 执行 → 跟进 → 交接 → 收尾 → 归档，全生命周期可追踪、可跨设备、可跨 agent。
+**English** | [简体中文](ROADMAP.zh-CN.md)
+
+> wd2law = **w**or**d** **to** **law**: turn spoken agreements into law the agent must follow.
+> It is a set of skills + commands + a lightweight CLI that helps LLM agents with engineering/project management:
+> plan → execute → follow up → hand off → wrap up → archive. The whole lifecycle is traceable, works across devices and across agents.
 
 ---
 
-## 1. 设计原则
+## 1. Design principles
 
-| 原则 | 含义 |
+| Principle | Meaning |
 |---|---|
-| **文件即真相** | 所有状态都是仓库内的纯文本（Markdown + YAML frontmatter），人可读、可 diff、可 review、可 git 合并。不依赖数据库或服务端。 |
-| **Agent 无关** | 核心内容（skills/commands/rules）只写一份，由各 agent 的适配器（adapter）转换并安装到对应位置。 |
-| **Prompt 管流程，CLI 管确定性** | 需要判断的事交给 agent（读 skill 执行）；需要精确的事（建目录、写 ID、校验格式、统计进度、安装文件）交给 CLI，避免模型"算错/写坏"。CLI 缺失时 commands 仍可降级为纯 prompt 运行。 |
-| **托管区块，不抢用户文件** | 写入 `CLAUDE.md` / `AGENTS.md` 等时只改 `<!-- wd2law:begin -->…<!-- wd2law:end -->` 之间的内容，其余保持用户原样。 |
-| **可共享 vs 仅本机** | 计划、进度、交接说明进 git；机器相关的东西（本地路径、临时缓存）放在 gitignore 的 `local/` 下。 |
-| **幂等 + 可升级** | 所有命令重复执行安全；数据格式带 `schema_version`，提供迁移。 |
-| **节约 token** | wd2law 自身的上下文开销尽量小：常驻内容（规则区块、skill 描述）只有几行；skill 采用渐进加载（正文短，细节放 `references/` 按需读）；commands 是薄壳，只调用 CLI 并按其输出行动；CLI 输出紧凑、只给 agent 需要的信息（`wd2law context` 一次给出续做所需的最小上下文），agent 不需要通读 `.wd2law/`；数字、图表、文件维护全部由 CLI 完成，不经过模型。 |
+| **Files are the truth** | All state is plain text in the repo (Markdown + YAML frontmatter): human-readable, diffable, reviewable, git-mergeable. No database or server. |
+| **Agent-agnostic** | Core content (skills/commands/rules) is written once; each agent's adapter converts it and installs it in the right place. |
+| **Prompts own the flow, the CLI owns determinism** | Things that need judgment go to the agent (it reads a skill and acts); things that need precision (creating directories, writing IDs, validating formats, computing progress, installing files) go to the CLI, so the model can't "miscount or corrupt" them. Without the CLI, commands can still fall back to running as plain prompts. |
+| **Managed blocks, don't take over user files** | When writing to `CLAUDE.md` / `AGENTS.md` etc., only the content between `<!-- wd2law:begin -->…<!-- wd2law:end -->` is changed; the rest stays as the user wrote it. |
+| **Shared vs local-only** | Plans, progress and handoff notes go into git; machine-specific things (local paths, temp caches) live under the gitignored `local/`. |
+| **Idempotent + upgradable** | Every command is safe to run repeatedly; data formats carry `schema_version`, with migrations provided. |
+| **Save tokens** | wd2law's own context cost is kept as small as possible: always-loaded content (rules block, skill descriptions) is only a few lines; skills load progressively (short body, details in `references/` read on demand); commands are thin shells that call the CLI and act on its output; CLI output is compact and gives the agent only what it needs (`wd2law context` returns the minimum context to resume in one call), so the agent never has to read through `.wd2law/`; numbers, charts and file maintenance are all done by the CLI, not by the model. |
 
 ---
 
-## 2. 数据模型与目录布局
+## 2. Data model and directory layout
 
-### 2.1 三个作用域
+### 2.1 Three scopes
 
 ```
-全局      ~/.wd2law/                    # 用户级：配置、项目注册表、全局模板、已安装 agent 记录
-工作区    <workspace>/.wd2law/          # 可选：多仓库统一 roadmap（workspace.yaml 列出成员仓库）
-项目      <repo>/.wd2law/               # 单仓库：本项目的一切状态
+Global     ~/.wd2law/                    # user level: config, project registry, global templates, installed-agent records
+Workspace  <workspace>/.wd2law/          # optional: unified roadmap across repos (workspace.yaml lists member repos)
+Project    <repo>/.wd2law/               # single repo: all state for this project
 ```
 
-查找规则：从当前目录向上找最近的 `.wd2law/`；项目级覆盖工作区级，工作区级覆盖全局。
+Lookup rule: walk up from the current directory to the nearest `.wd2law/`; project level overrides workspace level, workspace level overrides global.
 
-### 2.2 项目目录（初稿）
+### 2.2 Project directory (first draft)
 
 ```
 .wd2law/
-├── project.yaml          # 项目元信息：名称、类型、技术栈、启用的 agent、约定（分支、测试命令…）
-├── roadmap.md            # 里程碑（Milestone）列表 + 状态
+├── project.yaml          # project metadata: name, type, tech stack, enabled agents, conventions (branching, test command…)
+├── roadmap.md            # milestone list + status
 ├── plans/
-│   └── M1-xxx.md         # 每个里程碑的 dev-plan：任务列表（ID、状态、负责人/session、验收标准）
+│   └── M1-xxx.md         # dev-plan per milestone: task list (ID, status, owner/session, acceptance criteria)
 ├── sessions/
-│   ├── active/           # 进行中的 session：目标、上下文、已做/待做、阻塞点、相关文件
-│   └── archive/YYYY-MM/  # 结束后归档（保留摘要，清理冗余）
-├── decisions/            # ADR：重要决策记录（为什么这么做）
-├── handoff.md            # 最近一次交接说明（wd2law-save 生成，换设备/换 agent 时第一个读）
-├── changelog.md          # 自动累积的进度日志
-├── events/YYYY-MM.jsonl  # 事件流水（谁/何时/何地/做了什么），进度与图表的数据源
-├── reports/              # wd2law-report 生成的报告（HTML 幻灯片、SVG/PNG 图、表格），可选择是否入库
-├── rules/                # wd2law 生成的项目规则源文件（再同步进 CLAUDE.md/AGENTS.md）
-└── local/                # gitignore：本机缓存、锁、临时文件
+│   ├── active/           # sessions in progress: goal, context, done/todo, blockers, related files
+│   └── archive/YYYY-MM/  # archived after closing (summary kept, redundancy removed)
+├── decisions/            # ADRs: records of important decisions (why it was done this way)
+├── handoff.md            # latest handoff note (generated by wd2law-save; read first when switching device/agent)
+├── changelog.md          # automatically accumulated progress log
+├── events/YYYY-MM.jsonl  # event log (who/when/where/what), data source for progress and charts
+├── reports/              # reports generated by wd2law-report (HTML slides, SVG/PNG charts, tables); committing them is optional
+├── rules/                # project rule sources generated by wd2law (then synced into CLAUDE.md/AGENTS.md)
+└── local/                # gitignored: local cache, locks, temp files
 ```
 
-### 2.3 核心实体与状态机
+### 2.3 Core entities and state machines
 
-- **Milestone**：`planned → active → done | dropped`
-- **Task**：`todo → doing → review → done | blocked | dropped`，带 ID（如 `M1-T03`），可声明依赖
-- **Session**：`open → paused → closed → archived`；一个 session 绑定若干 Task，记录"开始时的意图"和"结束时的结论"
-- **Decision (ADR)**：`proposed → accepted | superseded`
+- **Milestone**: `planned → active → done | dropped`
+- **Task**: `todo → doing → review → done | blocked | dropped`, with an ID (e.g. `M1-T03`); can declare dependencies
+- **Session**: `open → paused → closed → archived`; a session is bound to one or more Tasks and records "the intent at start" and "the conclusion at end"
+- **Decision (ADR)**: `proposed → accepted | superseded`
 
-### 2.4 基础要素（每条记录必带）
+### 2.4 Base fields (required on every record)
 
-所有实体（Milestone / Task / Session / Decision / Handoff）都带统一的基础字段，写在 YAML frontmatter 中，由 CLI 自动填写，agent 不手写时间与身份：
+All entities (Milestone / Task / Session / Decision / Handoff) carry the same base fields in YAML frontmatter, filled in automatically by the CLI; the agent does not hand-write times or identities:
 
-| 要素 | 字段 | 说明 |
+| Element | Field | Description |
 |---|---|---|
-| **时间** | `created_at` / `updated_at` | ISO 8601，带时区（如 `2026-12-05T14:30:00+08:00`） |
-| | `planned_start` / `due` | 计划开始、截止日期（Milestone / Task） |
-| | `started_at` / `finished_at` | 实际开始、完成时间；与计划对比得出延期/提前 |
-| | `estimate` / `actual` | 预估工时与实际耗时（session 时长自动累计） |
-| **人物** | `owner` | 负责人（对结果负责） |
-| | `assignees` | 执行者，可多人 |
-| | `reviewer` | 审核人 |
-| | `created_by` / `updated_by` | 谁创建、谁最后修改 |
-| **执行者** | `actor` | 实际动手的是人还是 agent，如 `agent:claude-code/opus@macbook`，区分"人做的"与"AI 做的" |
-| **地点/环境** | `device` / `branch` | 在哪台设备、哪个分支上做的（跨设备交接时用） |
-| **关联** | `refs` | 关联的任务、commit、PR、issue、ADR |
+| **Time** | `created_at` / `updated_at` | ISO 8601 with time zone (e.g. `2026-12-05T14:30:00+08:00`) |
+| | `planned_start` / `due` | planned start and due date (Milestone / Task) |
+| | `started_at` / `finished_at` | actual start and finish time; compared with the plan to find delays/early finishes |
+| | `estimate` / `actual` | estimated effort and actual time spent (session durations add up automatically) |
+| **People** | `owner` | owner (accountable for the result) |
+| | `assignees` | people doing the work; can be several |
+| | `reviewer` | reviewer |
+| | `created_by` / `updated_by` | who created it, who last changed it |
+| **Actor** | `actor` | whether a human or an agent actually did the work, e.g. `agent:claude-code/opus@macbook`; separates "done by a human" from "done by AI" |
+| **Place/environment** | `device` / `branch` | which device and branch the work was done on (used for cross-device handoff) |
+| **Links** | `refs` | related tasks, commits, PRs, issues, ADRs |
 
-- **成员表**：`project.yaml` 中维护 `members`（id、姓名、角色、联系方式可选），记录里用 id 引用；默认从 `git config user.name/email` 识别当前用户。
-- **事件流水**：`.wd2law/events/YYYY-MM.jsonl`，追加式记录"谁 / 何时 / 在哪 / 对什么 / 做了什么（状态从 A 到 B）"。它是所有进度统计和图表的唯一数据来源；按月分文件、只追加，多设备 git 合并基本不冲突。
+- **Member table**: `project.yaml` keeps `members` (id, name, role, optional contact info); records refer to members by id; the current user is identified from `git config user.name/email` by default.
+- **Event log**: `.wd2law/events/YYYY-MM.jsonl`, an append-only record of "who / when / where / on what / did what (status from A to B)". It is the single data source for all progress stats and charts; one file per month and append-only, so git merges across devices rarely conflict.
 
 ---
 
-## 3. 命令集（覆盖完整生命周期）
+## 3. Command set (covering the full lifecycle)
 
-命令名统一 `wd2law-<动作>`（在不同 agent 中呈现为 `/wd2law-init`、`/prompts:wd2law-init` 等）。
+Commands are named `wd2law-<action>` (shown in different agents as `/wd2law-init`, `/prompts:wd2law-init`, etc.).
 
-| 阶段 | 命令 | 作用 |
+| Phase | Command | Purpose |
 |---|---|---|
-| **启动** | `wd2law-init` | 交互式问答（项目类型、语言/栈、团队规模、分支/测试/发布约定、启用哪些 agent），生成 `.wd2law/`、项目 skills/rules，写入托管区块到 `CLAUDE.md`/`AGENTS.md`。对已有代码库会先扫描推断。 |
-| | `wd2law-adopt` | 接入已有项目：从 README、issue、TODO、git 历史反推初始 roadmap 草稿（init 的"存量项目"模式，可合并进 init）。 |
-| **规划** | `wd2law-roadmap` | 创建/修改里程碑；人审核后才置为 active。 |
-| | `wd2law-plan` | 为某个里程碑生成/细化 dev-plan（任务拆分、依赖、验收标准）。 |
-| | `wd2law-decide` | 记录一条 ADR。 |
-| **执行** | `wd2law-start` | 开一个 session：选定/认领任务，写下意图，检查前置依赖与工作区是否干净。 |
-| | `wd2law-continue` | 读取 handoff + 活跃 session + plan，判断当前任务是否已完成：未完成则接着做，已完成则提示并建议下一个任务。 |
-| | `wd2law-checkpoint` | 中途保存进度（长任务、上下文快满、要切 agent 时）。 |
-| **跟进** | `wd2law-status` | 进度总览：里程碑完成度、进行中/阻塞任务、活跃 session、最近变更。 |
-| | `wd2law-review` | 对照任务验收标准审查当前改动，结论写回任务状态。 |
-| | `wd2law-report` | 生成**项目完整进度报告**：进度表格 + 可视化流程/进度图，输出可直接放进 PPT 或直接演示的页面（详见 3.1）。支持 `--since/--until` 时间范围、`--member` 按人、`--milestone` 按里程碑、`--all` 跨项目汇总。 |
-| **收尾** | `wd2law-done` | 确认任务完成（测试/验收标准），更新 plan/roadmap/changelog，清理临时资源（临时分支、worktree、scratch 文件），关闭并归档 session。 |
-| | `wd2law-save` | 生成/更新 `handoff.md`，提交 wd2law 数据（可选连同代码）到仓库，便于其他设备拉取后继续。 |
-| | `wd2law-resume` | 换设备/换 agent 后：拉取、读 handoff、恢复上下文（是 continue 的"冷启动"版，可合并进 continue）。 |
-| **维护** | `wd2law-retro` | 里程碑结束复盘：偏差、经验，沉淀为规则更新建议。 |
-| | `wd2law-clean` | 归档过期 session、压缩历史、移除孤立资源。 |
-| | `wd2law-doctor` | 校验数据格式、托管区块、安装状态，报告并修复问题。 |
-| | `wd2law-sync-rules` | `rules/` 变更后重新同步到各 agent 的规则文件。 |
+| **Start** | `wd2law-init` | Interactive Q&A (project type, language/stack, team size, branch/test/release conventions, which agents to enable); generates `.wd2law/` and project skills/rules, writes the managed block into `CLAUDE.md`/`AGENTS.md`. For an existing codebase it scans and infers first. |
+| | `wd2law-adopt` | Onboard an existing project: derive a draft initial roadmap from README, issues, TODOs and git history (the "existing project" mode of init; could be merged into init). |
+| **Plan** | `wd2law-roadmap` | Create/change milestones; set to active only after human review. |
+| | `wd2law-plan` | Generate/refine the dev-plan for a milestone (task breakdown, dependencies, acceptance criteria). |
+| | `wd2law-decide` | Record an ADR. |
+| **Execute** | `wd2law-start` | Open a session: pick/claim a task, write down the intent, check prerequisites and that the working tree is clean. |
+| | `wd2law-continue` | Read handoff + active session + plan and decide whether the current task is finished: if not, keep working on it; if so, say so and suggest the next task. |
+| | `wd2law-checkpoint` | Save progress mid-task (long tasks, context nearly full, switching agent). |
+| **Follow up** | `wd2law-status` | Progress overview: milestone completion, tasks in progress/blocked, active sessions, recent changes. |
+| | `wd2law-review` | Review current changes against the task's acceptance criteria; write the result back to the task status. |
+| | `wd2law-report` | Generate a **full project progress report**: progress tables + visual flow/progress charts, output that can go straight into a PPT or be presented directly (see 3.1). Supports `--since/--until` time ranges, `--member` per person, `--milestone` per milestone, `--all` across projects. |
+| **Wrap up** | `wd2law-done` | Confirm the task is complete (tests/acceptance criteria), update plan/roadmap/changelog, clean up temp resources (temp branches, worktrees, scratch files), close and archive the session. |
+| | `wd2law-save` | Generate/update `handoff.md` and commit wd2law data (optionally with code) to the repo, so another device can pull and continue. |
+| | `wd2law-resume` | After switching device/agent: pull, read the handoff, restore context (the "cold start" version of continue; could be merged into continue). |
+| **Maintain** | `wd2law-retro` | Milestone retrospective: deviations and lessons, turned into suggested rule updates. |
+| | `wd2law-clean` | Archive stale sessions, compact history, remove orphaned resources. |
+| | `wd2law-doctor` | Validate data formats, managed blocks and install state; report and fix problems. |
+| | `wd2law-sync-rules` | After `rules/` changes, re-sync into each agent's rule files. |
 
-**内置 skills（为节约 token 只保留 2 个，细节按需加载）**
+**Built-in skills (only 2, to save tokens; details load on demand)**
 
-- `wd2law`：核心 skill。正文只有触发条件和最小流程；数据格式、session 生命周期、任务拆分、交接规范分别放在 `references/` 中，用到时才读
-- `wd2law-report`：进度报告与可视化规范（选哪种图、讲述顺序、如何写结论摘要）
-- 按项目类型生成的项目 skills（如 Go 库、Web 服务、前端应用、CLI 工具、monorepo、文档/研究项目…）
+- `wd2law`: the core skill. Its body holds only the trigger conditions and the minimal flow; data formats, session lifecycle, task breakdown and handoff conventions each live in `references/` and are read only when needed
+- `wd2law-report`: progress report and visualization guidelines (which chart to pick, storytelling order, how to write the summary)
+- Project skills generated per project type (e.g. Go library, web service, frontend app, CLI tool, monorepo, docs/research project…)
 
-### 3.1 进度报告与可视化（`wd2law-report`）
+### 3.1 Progress reports and visualization (`wd2law-report`)
 
-**分工**：CLI 从 `events/` + plans + roadmap **精确算出**数据（`wd2law report --json`），用内置模板渲染图表；agent 依据 `wd2law-report` skill 只负责写"结论摘要、风险、下一步"等文字。数字不经过模型，保证可复现、不编造。
+**Division of work**: the CLI **computes the data exactly** from `events/` + plans + roadmap (`wd2law report --json`) and renders charts with built-in templates; the agent, following the `wd2law-report` skill, only writes the text: "summary, risks, next steps". Numbers never pass through the model, so they are reproducible and not made up.
 
-**报告内容（每项一页，16:9）**
+**Report contents (one page each, 16:9)**
 
-| 页面 | 形式 | 回答的问题 |
+| Page | Form | Question it answers |
 |---|---|---|
-| 封面 / 总览 | KPI 卡片：总体完成率、本期完成数、延期数、活跃成员 | 项目整体怎么样？ |
-| 里程碑流程图 | 横向流程/地铁线路图：已完成（实心）→ 进行中（动画脉冲）→ 未开始（空心），节点上标日期与负责人 | 我们走到哪一步了？ |
-| 甘特图 | 计划 vs 实际双条形，今日竖线，延期标红 | 时间上是否按计划？ |
-| 燃尽 / 累计完成图 | 剩余任务随时间变化 + 理想线 | 能否按期完成？ |
-| 任务进度表 | ID、任务、负责人、状态、计划/实际日期、完成度、偏差 | 每件事的明细 |
-| 人员贡献 | 每人（含 agent）完成任务数、投入时长 | 谁在做什么？ |
-| 风险与阻塞 | 阻塞链（依赖图）、延期任务列表 | 卡在哪里？ |
-| 结论与下一步 | agent 撰写的摘要 | 接下来做什么？ |
+| Cover / overview | KPI cards: overall completion rate, completed this period, delayed count, active members | How is the project doing overall? |
+| Milestone flow chart | Horizontal flow/subway-line chart: done (filled) → in progress (animated pulse) → not started (hollow), nodes labeled with dates and owners | Which step are we at? |
+| Gantt chart | Planned vs actual double bars, today line, delays in red | Are we on schedule? |
+| Burndown / cumulative completion chart | Remaining tasks over time + ideal line | Will we finish on time? |
+| Task progress table | ID, task, owner, status, planned/actual dates, completion, deviation | Details of every item |
+| Contributors | Tasks completed and time spent per person (agents included) | Who is doing what? |
+| Risks and blockers | Blocking chains (dependency graph), list of delayed tasks | Where are we stuck? |
+| Conclusion and next steps | Summary written by the agent | What comes next? |
 
-**输出格式**
+**Output formats**
 
-- **单文件 HTML 幻灯片**（主格式）：自包含、离线可打开、键盘翻页、亮/暗主题、可全屏演示，可打印为 PDF
-- **SVG / PNG**：每张图单独导出，可直接拖进 PowerPoint / Keynote
-- **Markdown + Mermaid**：嵌入 README、PR、issue 或 wiki 使用
-- **CSV / XLSX**：进度表格明细
-- **PPTX**（可选，后期）：直接生成 PowerPoint 文件
+- **Single-file HTML slides** (main format): self-contained, opens offline, keyboard paging, light/dark theme, full-screen presenting, printable to PDF
+- **SVG / PNG**: each chart exported separately, can be dragged straight into PowerPoint / Keynote
+- **Markdown + Mermaid**: for embedding in README, PRs, issues or wikis
+- **CSV / XLSX**: progress table details
+- **PPTX** (optional, later): generate PowerPoint files directly
 
-### 3.2 Token 用量统计（`wd2law tokens`）
+### 3.2 Token usage stats (`wd2law tokens`)
 
-- **自动采集**：从本机 agent 的本地记录增量读取，只读数量和涉及的文件路径，不读对话内容。目前支持：
-  - Claude Code：按每次模型调用
-  - Codex：按 `token_count` 事件，支持 zstd 压缩的日志
-  - Hermes：按 session 增量
-- **其他 agent**：用 `wd2law tokens add` 手动录入。
-- **统计维度**：人、agent、模型、设备、session、任务、里程碑、功能模块、天。
-  - 功能模块：按 `project.yaml` 的 `modules` 配置匹配；没有配置时按目录推断。
-  - 同一轮对话涉及多个模块时，用量平均分摊。
-- **存储**：`.wd2law/usage/<设备>/YYYY-MM.jsonl`，按小时聚合；每台设备只写自己的文件，多设备合并不冲突。
-- **报告**：
-  - 新增 Token 用量页（每日按 agent 堆叠、按人、按 agent、按模块）
-  - 任务表增加 Token 列
-  - 导出 `tokens.csv`、`tokens.svg`
-  - 配置了 `pricing` 时显示估算成本
+- **Automatic collection**: reads the local records of agents on this machine incrementally; reads only counts and the file paths involved, never conversation content. Currently supported:
+  - Claude Code: per model call
+  - Codex: per `token_count` event, including zstd-compressed logs
+  - Hermes: per session increment
+- **Other agents**: enter manually with `wd2law tokens add`.
+- **Dimensions**: person, agent, model, device, session, task, milestone, feature module, day.
+  - Feature module: matched against the `modules` config in `project.yaml`; inferred from directories when not configured.
+  - When one conversation turn touches several modules, usage is split evenly.
+- **Storage**: `.wd2law/usage/<device>/YYYY-MM.jsonl`, aggregated per hour; each device writes only its own file, so multi-device merges don't conflict.
+- **Reports**:
+  - New Token usage page (daily stacked by agent, by person, by agent, by module)
+  - Token column added to the task table
+  - Exports `tokens.csv`, `tokens.svg`
+  - Shows estimated cost when `pricing` is configured
 
-**风格**：统一配色（状态色：完成/进行中/未开始/延期/阻塞固定颜色）、大字号适合投影、简洁动效（进度条增长、当前节点脉冲），支持在 `project.yaml` 中配置品牌色和 logo。
+**Style**: a unified color scheme (fixed status colors for done/in progress/not started/delayed/blocked), large type suited to projection, simple motion (growing progress bars, pulsing current node); brand colors and logo can be configured in `project.yaml`.
 
 ---
 
-## 4. 多 Agent 支持（适配器）
+## 4. Multi-agent support (adapters)
 
-每个 adapter 声明：skills 安装位置、commands 位置与格式（Markdown / TOML）、规则文件名、是否支持 hooks。
+Each adapter declares: where skills are installed, where commands go and their format (Markdown / TOML), the rule file name, and whether hooks are supported.
 
-| Agent | 规则文件 | commands | skills | 说明 |
+| Agent | Rule file | commands | skills | Notes |
 |---|---|---|---|---|
-| Claude Code | `CLAUDE.md` | `.claude/commands/*.md` | `.claude/skills/*/SKILL.md` | 首要目标，可用 hooks 做 session 自动登记 |
-| Codex CLI | `AGENTS.md` | `~/.codex/prompts/*.md` | `.codex/skills`（Agent Skills 标准） | |
-| Gemini CLI | `GEMINI.md` | `.gemini/commands/*.toml` | — | 需格式转换 |
+| Claude Code | `CLAUDE.md` | `.claude/commands/*.md` | `.claude/skills/*/SKILL.md` | Primary target; hooks can register sessions automatically |
+| Codex CLI | `AGENTS.md` | `~/.codex/prompts/*.md` | `.codex/skills` (Agent Skills standard) | |
+| Gemini CLI | `GEMINI.md` | `.gemini/commands/*.toml` | — | Needs format conversion |
 | Cursor | `.cursor/rules/*.mdc` / `AGENTS.md` | `.cursor/commands/*.md` | — | |
 | OpenCode | `AGENTS.md` | `.opencode/command/*.md` | — | |
 | pi | `AGENTS.md` | `~/.pi/agent/prompts/*.md` | `~/.pi/agent/skills` | |
-| Hermes Agent | — | — | `~/.hermes/skills` | 需核实具体路径 |
-| DeepSeek harness | ? | ? | ? | 需确认具体指哪个工具 |
-| T3 Code | 跟随其底层 agent（Codex/Claude） | 同左 | 同左 | 可能只需复用对应 adapter |
+| Hermes Agent | — | — | `~/.hermes/skills` | Exact paths to be verified |
+| DeepSeek harness | ? | ? | ? | Need to confirm which tool this means |
+| T3 Code | Follows its underlying agent (Codex/Claude) | Same | Same | May only need to reuse the matching adapter |
 
-> 表中路径为现有认知，实现前逐一核实；未知 agent 提供 **generic** 适配器：只写 `AGENTS.md` + 把命令导出为普通 Markdown 提示词。
+> Paths in the table reflect current knowledge and will be verified one by one before implementation; unknown agents get a **generic** adapter: it writes only `AGENTS.md` + exports commands as plain Markdown prompts.
 
-安装方式：
-- `curl … | sh` 或 `go install` / 下载二进制 → `wd2law install [--agent claude,codex,…] [--global|--project]`
-- `wd2law install` 自动探测本机已装的 agent 并提示选择
-- `wd2law uninstall` / `wd2law upgrade`（只覆盖 wd2law 托管的文件）
+Installation:
+- `curl … | sh` or `go install` / download the binary → `wd2law install [--agent claude,codex,…] [--global|--project]`
+- `wd2law install` detects agents installed on this machine and asks which to use
+- `wd2law uninstall` / `wd2law upgrade` (overwrite only files managed by wd2law)
 
 ---
 
-## 5. 里程碑
+## 5. Milestones
 
-### M0 · 规格与骨架
-- 定稿数据格式规格（`docs/spec.md`：目录、frontmatter 字段、状态机、ID 规则、schema_version）
-- 仓库骨架：`content/`（skills、commands、templates 单一来源）、`cli/`、`adapters/`、`docs/`
-- CLI 技术选型定稿 + 空命令框架
-- **验收**：规格文档通过审核；`wd2law --version` 可运行
+### M0 · Spec and skeleton
+- Finalize the data format spec (`docs/spec.md`: directories, frontmatter fields, state machines, ID rules, schema_version)
+- Repo skeleton: `content/` (single source for skills, commands, templates), `cli/`, `adapters/`, `docs/`
+- Finalize the CLI tech choice + empty command framework
+- **Acceptance**: spec document passes review; `wd2law --version` runs
 
-### M1 · 初始化与规则生成（单项目、仅 Claude Code）
-- `wd2law-init`（问答 + 存量项目扫描）、`wd2law-status`
-- 项目类型模板（首批 4–6 种）
-- 托管区块写入 `CLAUDE.md` / `AGENTS.md`；`wd2law-sync-rules`
-- `wd2law` 核心 skill
-- **验收**：在一个空项目和一个已有 Go 项目上 init，生成结果合理、重复执行幂等
+### M1 · Init and rule generation (single project, Claude Code only)
+- `wd2law-init` (Q&A + existing-project scan), `wd2law-status`
+- Project type templates (first batch of 4–6)
+- Managed block written into `CLAUDE.md` / `AGENTS.md`; `wd2law-sync-rules`
+- `wd2law` core skill
+- **Acceptance**: init on an empty project and on an existing Go project gives sensible results; repeated runs are idempotent
 
-### M2 · Session 生命周期
+### M2 · Session lifecycle
 - `start / continue / checkpoint / done / save / resume`
-- `wd2law` skill 的 session / handoff 参考文档
-- 收尾清理清单（临时分支、worktree、scratch、过期 session）
-- 可选 Claude Code hooks：SessionStart 自动提示 handoff、Stop 时提醒 checkpoint
-- **验收**：A 设备 start → save → B 设备 pull → continue 能准确接续；done 后无残留
+- Session / handoff reference docs for the `wd2law` skill
+- Wrap-up cleanup checklist (temp branches, worktrees, scratch, stale sessions)
+- Optional Claude Code hooks: SessionStart automatically points to the handoff, Stop reminds to checkpoint
+- **Acceptance**: device A start → save → device B pull → continue picks up exactly; nothing left behind after done
 
-### M3 · 规划与进度
-- `roadmap / plan / decide / review / status` 完整化
-- CLI 精确计算进度（任务计数、阻塞链、依赖拓扑）
-- `changelog.md` 自动累积
-- `wd2law-report` command + skill：`report --json` 数据层；HTML 幻灯片、SVG/PNG、Mermaid、CSV 输出；8 类页面模板
-- **验收**：用 wd2law 管理 wd2law 自身的开发（dogfooding），并用 `wd2law-report` 生成一份可直接演示的 M0–M3 进度报告
+### M3 · Planning and progress
+- Complete `roadmap / plan / decide / review / status`
+- CLI computes progress exactly (task counts, blocking chains, dependency topology)
+- `changelog.md` accumulates automatically
+- `wd2law-report` command + skill: `report --json` data layer; HTML slides, SVG/PNG, Mermaid, CSV output; templates for the 8 page types
+- **Acceptance**: manage wd2law's own development with wd2law (dogfooding), and use `wd2law-report` to generate a presentable M0–M3 progress report
 
-### M4 · 安装器与多 Agent
-- adapter 框架 + Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi、generic
-- 核实并接入 Hermes Agent、T3 Code、DeepSeek harness
+### M4 · Installer and multi-agent
+- Adapter framework + Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi, generic
+- Verify and integrate Hermes Agent, T3 Code, DeepSeek harness
 - `install / uninstall / upgrade / doctor`
-- **验收**：每个 adapter 有安装快照测试；在至少 3 个真实 agent 中手测核心流程
+- **Acceptance**: every adapter has install snapshot tests; core flow manually tested in at least 3 real agents
 
-### M5 · 全局与多仓库工作区
-- `~/.wd2law/` 全局配置、项目注册表、全局模板覆盖
-- 工作区：`workspace.yaml`、跨仓库 roadmap、跨仓库任务引用（`repo:M1-T03`）
-- `wd2law-status --all`、`wd2law-report --all` 汇总所有项目（跨仓库总进度图、按人跨项目统计）
-- **验收**：一个包含 3 个仓库的 workspace 能统一查看与推进
+### M5 · Global and multi-repo workspaces
+- `~/.wd2law/` global config, project registry, global template overrides
+- Workspaces: `workspace.yaml`, cross-repo roadmap, cross-repo task references (`repo:M1-T03`)
+- `wd2law-status --all`, `wd2law-report --all` aggregate all projects (cross-repo overall progress chart, per-person stats across projects)
+- **Acceptance**: a workspace with 3 repos can be viewed and driven as one
 
-### M6 · 治理与长期维护
-- `retro / clean`，规则自我演进（复盘 → 规则修改建议 → 人审核 → sync-rules）
-- 数据格式迁移工具
-- 报告增强：PPTX 原生导出、定时生成周报/月报、报告历史对比（本期 vs 上期）
-- 冲突处理：两台设备同时修改 plan 的 git 合并约定（按任务分文件 / 追加式日志降低冲突）
-- 文档站、示例项目、贡献指南
-- **验收**：v1.0 发布
+### M6 · Governance and long-term maintenance
+- `retro / clean`, self-evolving rules (retro → suggested rule changes → human review → sync-rules)
+- Data format migration tool
+- Report enhancements: native PPTX export, scheduled weekly/monthly reports, report history comparison (this period vs last period)
+- Conflict handling: git merge conventions for two devices changing a plan at the same time (one file per task / append-only logs to reduce conflicts)
+- Docs site, example projects, contributing guide
+- **Acceptance**: v1.0 released
 
 ---
 
-## 6. 需要你确认的问题
+## 6. Questions for you to confirm
 
-1. **CLI 语言**：建议 **Go**（单二进制、零运行时依赖、跨平台分发简单）。备选：纯 shell（最轻但难维护）、Node（`npx` 方便）、Python。
-2. **数据格式**：建议 Markdown + YAML frontmatter（人读友好）；状态较多的地方（如 `project.yaml`）用纯 YAML。是否接受？
-3. **命令合并**：`adopt` 并入 `init`、`resume` 并入 `continue` 是否可以？（命令越少越好记）
-4. **`wd2law-save` 的提交范围**：只提交 `.wd2law/`，还是也包括代码改动？是否自动 push？（建议：默认只提交 `.wd2law/`，代码与 push 需确认）
-5. **"DeepSeek harness"** 具体指哪个工具？Hermes Agent 是否指 Nous Research 的那个？
-6. **首个里程碑的优先 agent**：建议先只做 Claude Code，M4 再扩展。
-7. **成员与身份**：成员表是否需要姓名以外的信息（角色、邮箱）？agent 作为执行者是否单独计入人员贡献统计？（建议：计入，并与人分开显示）
-8. **报告是否入库**：`reports/` 默认 gitignore 还是提交？（建议：默认不提交，`--commit` 时提交）
-9. 中英文：命令输出、模板、文档默认语言？（建议：模板双语，跟随 `project.yaml` 的 `language` 设置）
+1. **CLI language**: suggest **Go** (single binary, zero runtime dependencies, simple cross-platform distribution). Alternatives: pure shell (lightest but hard to maintain), Node (`npx` is convenient), Python.
+2. **Data format**: suggest Markdown + YAML frontmatter (human-friendly); plain YAML where there is more state (e.g. `project.yaml`). Acceptable?
+3. **Merging commands**: OK to merge `adopt` into `init` and `resume` into `continue`? (fewer commands are easier to remember)
+4. **What `wd2law-save` commits**: only `.wd2law/`, or code changes too? Push automatically? (Suggestion: by default commit only `.wd2law/`; code and push need confirmation)
+5. Which tool exactly is **"DeepSeek harness"**? Is Hermes Agent the one from Nous Research?
+6. **Priority agent for the first milestone**: suggest Claude Code only at first, expanding in M4.
+7. **Members and identity**: does the member table need more than names (role, email)? Should agents as actors count separately in contributor stats? (Suggestion: count them, shown separately from humans)
+8. **Commit reports or not**: should `reports/` be gitignored or committed by default? (Suggestion: not committed by default; committed with `--commit`)
+9. Chinese/English: default language for command output, templates and docs? (Suggestion: bilingual templates, following the `language` setting in `project.yaml`)

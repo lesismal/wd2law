@@ -1,5 +1,7 @@
 # wd2law
 
+**English** | [简体中文](README.zh-CN.md)
+
 **w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi and Hermes the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
 
 - **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine, or git-ignore it to keep it local.
@@ -35,6 +37,23 @@ The script builds the CLI with Go 1.22+ and runs `wd2law install`. That command 
 | Cursor, OpenCode | `/wd2law-*` | via `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | say `wd2law-<name>` | `~/.hermes/skills/wd2law` |
+
+### Update
+
+Pull and run the installer again:
+
+```bash
+cd wd2law && git pull && sh install.sh
+```
+
+The installer rebuilds the CLI and refreshes skills and commands for every agent it finds.
+- **Changed files** are overwritten.
+- **Dropped files** that are no longer shipped are removed.
+- **Your own files** at the same paths are skipped unless you run `wd2law install --force`.
+
+Two kinds of files are not refreshed by the installer, so update them yourself:
+- **Single-repo installs:** run `wd2law install --project` again in each repo installed that way.
+- **Rules blocks:** run `wd2law rules sync` in each project to refresh the block in `CLAUDE.md`/`AGENTS.md`.
 
 ## Use
 

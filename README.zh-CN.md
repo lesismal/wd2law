@@ -1,0 +1,97 @@
+# wd2law
+
+[English](README.md) | **简体中文**
+
+**w**or**d** **to** **law**（取自 "word to law"：把一句话变成要遵守的规矩）—— 面向 AI 编程 agent 的项目管理工具。一个小巧的 Go CLI，加上几个 skill 和斜杠命令，让 Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi 和 Hermes 使用同一套工作流：roadmap → dev-plan → 工作 session → 交接 → 完成 → 报告。
+
+- **纯文件，放在仓库里。** `.wd2law/` 以 Markdown/YAML/JSONL 保存里程碑、任务、session、决策和事件日志。提交它即可在另一台机器上继续；也可以 git-ignore 它，只留在本地。
+- **谁、何时、在哪。** 每条记录和事件都带有时间、人、agent、设备和分支。
+- **Token 统计。** `wd2law tokens` 读取本机上 Claude Code、Codex 和 Hermes 的日志（只读数量，从不读内容）。它按人、agent、模型、代码模块、里程碑、任务和天拆分用量，并可估算成本。
+- **节约 token。** 约 5 行工作流规则，2 个按需加载细节的 skill，以及简短的命令提示词。CLI 只输出 agent 需要的内容（`wd2law context`），所有数字和图表都由它自己计算。
+- **可直接用于演示的报告。** `wd2law report` 生成一份 16:9 的 HTML 幻灯片，包含以下页面：
+  - KPI
+  - 里程碑流程
+  - 甘特图（计划 vs 实际）
+  - 燃尽图
+  - 任务表
+  - 贡献（人和 agent）
+  - token 用量
+  - 风险
+  - 总结
+
+  它还会把每张图表输出为可用于 PowerPoint 的 SVG，以及 Markdown/Mermaid 和 CSV。
+
+## 安装
+
+```bash
+git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
+```
+
+该脚本用 Go 1.22+ 构建 CLI 并运行 `wd2law install`。这个命令会找出本机上的 agent，并为每个 agent 安装 skill 和命令。可用 `wd2law install --agent claude,codex` 显式指定 agent，或用 `--project` 只安装到单个仓库。`wd2law uninstall` 只删除 wd2law 写入的文件。
+
+| agent | 命令 | skill |
+|---|---|---|
+| Claude Code | `/wd2law-*` | `~/.claude/skills` |
+| Codex（及 T3 Code） | `/prompts:wd2law-*` | `~/.codex/skills` |
+| Gemini CLI | `/wd2law-*`（TOML） | 通过 `~/.wd2law/skills` |
+| Cursor、OpenCode | `/wd2law-*` | 通过 `~/.wd2law/skills` |
+| pi | `/wd2law-*` | `~/.pi/agent/skills` |
+| Hermes | 说 `wd2law-<name>` | `~/.hermes/skills/wd2law` |
+
+### 更新
+
+拉取代码并再次运行安装脚本：
+
+```bash
+cd wd2law && git pull && sh install.sh
+```
+
+安装脚本会重新构建 CLI，并为找到的每个 agent 刷新 skill 和命令。
+- **有变化的文件**会被覆盖。
+- **已不再发布的文件**会被删除。
+- **你自己放在相同路径的文件**会被跳过，除非运行 `wd2law install --force`。
+
+有两类文件安装脚本不会刷新，需要自己更新：
+- **单仓库安装：** 在每个以这种方式安装的仓库里再次运行 `wd2law install --project`。
+- **规则区块：** 在每个项目里运行 `wd2law rules sync`，刷新 `CLAUDE.md`/`AGENTS.md` 中的区块。
+
+## 使用
+
+在仓库内，于你的 agent 中：
+
+| 命令 | 作用 |
+|---|---|
+| `/wd2law-init` | 询问项目类型、语言和 agent，然后写入 `.wd2law/` 以及 `CLAUDE.md`/`AGENTS.md` 中的规则区块；对已有代码可起草 roadmap |
+| `/wd2law-roadmap`、`/wd2law-plan` | 先定里程碑，再拆出带验收标准的任务 |
+| `/wd2law-start`、`/wd2law-continue` | 开始或继续工作；continue 会先检查任务是否已经完成 |
+| `/wd2law-checkpoint` | 在暂停或切换前保存进度 |
+| `/wd2law-done` | 验证任务、标记完成、归档 session 并列出清理事项 |
+| `/wd2law-save` | 写交接并提交 `.wd2law/`（`--push` 用于共享） |
+| `/wd2law-status`、`/wd2law-report` | 进度视图，或报告幻灯片 |
+| `/wd2law-tokens` | 按人、agent、模型、模块、里程碑、任务或天统计 token 用量 |
+| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-rules` | 评审、ADR、日常维护 |
+
+CLI 也可以单独使用：
+
+```bash
+wd2law init --lang en --type service --agents claude,codex
+wd2law ms add "Core API" --due 2026-12-20 --owner alice
+wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
+wd2law session start M0-T01
+wd2law session checkpoint -m "handler + tests done" --next "wire auth;load test"
+wd2law done -m "orders shipped"
+wd2law save --push
+wd2law tokens --by person,module --since 2026-12-01
+wd2law report --since 2026-12-01 --open
+wd2law status --all            # 所有已注册的项目
+```
+
+批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。数据格式见 [docs/spec.zh-CN.md](docs/spec.zh-CN.md)。
+
+## 开发
+
+```bash
+go test ./...
+```
+
+[ROADMAP.zh-CN.md](ROADMAP.zh-CN.md) 和 [DEVPLAN.zh-CN.md](DEVPLAN.zh-CN.md) 描述了项目方向。进度用 wd2law 自身在 `.wd2law/` 中跟踪。

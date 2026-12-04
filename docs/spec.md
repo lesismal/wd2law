@@ -1,5 +1,7 @@
 # wd2law data spec (schema v1)
 
+**English** | [简体中文](spec.zh-CN.md)
+
 ## Scopes
 
 | scope | location | content |
