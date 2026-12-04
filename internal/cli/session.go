@@ -389,7 +389,23 @@ func cmdSave(e *Env) error {
 		e.printf("%s\n", e.t("not a git repository: nothing committed", "不是 git 仓库：未提交"))
 		return nil
 	}
-	paths := []string{store.DirName}
+	var paths []string
+	forced := false // .wd2law already staged with -f
+	if ignored(s.Root, filepath.Join(store.DirName, "project.yaml")) {
+		// .wd2law/ is kept out of git on purpose: never force it in
+		e.printf("%s\n", e.t(".wd2law/ is git-ignored: state not committed, other devices will not see this handoff",
+			".wd2law/ 已被 git 忽略：状态未提交，其他设备看不到这次交接"))
+	} else {
+		paths = append(paths, store.DirName)
+		if ignored(s.Root, filepath.Join(store.DirName, "x.md")) {
+			// tracked although an outer .gitignore matches it: add new records too, still skipping local state
+			if out, err := runGit(s.Root, "add", "-f", "--", store.DirName,
+				":!"+store.DirName+"/local", ":!"+store.DirName+"/reports", ":!*.tmp"); err != nil {
+				return fmt.Errorf("git add: %s", out)
+			}
+			forced = true
+		}
+	}
 	for _, f := range rulesFiles(s.Project.Agents) {
 		if _, err := os.Stat(filepath.Join(s.Root, f)); err == nil {
 			paths = append(paths, f)
@@ -398,8 +414,17 @@ func cmdSave(e *Env) error {
 	if a.Bool("code") {
 		paths = []string{"-A"}
 	}
-	if out, err := runGit(s.Root, append([]string{"add"}, paths...)...); err != nil {
-		return fmt.Errorf("git add: %s", out)
+	if len(paths) == 0 {
+		return nil
+	}
+	add := paths
+	if forced && !a.Bool("code") {
+		add = paths[1:]
+	}
+	if len(add) > 0 {
+		if out, err := runGit(s.Root, append([]string{"add"}, add...)...); err != nil {
+			return fmt.Errorf("git add: %s", out)
+		}
 	}
 	if git(s.Root, "diff", "--cached", "--name-only") == "" {
 		e.printf("%s\n", e.t("nothing new to commit", "没有新的内容需要提交"))
@@ -428,6 +453,12 @@ func cmdSave(e *Env) error {
 		e.printf("%s\n", e.t("not pushed (use --push to share with other devices)", "未推送（加 --push 才能让其他设备拉取）"))
 	}
 	return nil
+}
+
+// ignored reports whether file (relative to root) is git-ignored and not tracked.
+func ignored(root, file string) bool {
+	_, err := runGit(root, "check-ignore", "-q", file)
+	return err == nil
 }
 
 func runGit(root string, args ...string) (string, error) {

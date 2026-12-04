@@ -31,6 +31,8 @@ The project is found by walking up from the current directory to the nearest `.w
 
 One record per file and a monthly append-only log keep git merges between devices conflict-free in practice. `wd2law` tolerates conflict markers in the event log.
 
+To keep the state private, add `/.wd2law/` to the repo's `.gitignore`. `wd2law save` then writes the handoff but commits only the rules files, and the state stays on this device.
+
 ## Records
 
 Markdown files with YAML frontmatter. Every record carries the common fields:

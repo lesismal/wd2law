@@ -2,7 +2,7 @@
 
 **w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi and Hermes the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
 
-- **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine.
+- **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine, or git-ignore it to keep it local.
 - **Who, when, where.** Every record and event carries times, the human, the agent, the device and the branch.
 - **Token accounting.** `wd2law tokens` reads Claude Code, Codex and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
 - **Cheap on tokens.** About 5 lines of workflow rules, 2 skills that load details only when needed, and short command prompts. The CLI prints only what the agent needs (`wd2law context`), and it computes all numbers and charts itself.

@@ -255,3 +255,34 @@ func TestParse(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestSaveIgnoredDir(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--type", "library", "--agents", "claude")
+	if err := os.WriteFile(filepath.Join(h.root, ".gitignore"), []byte("/.wd2law/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) string {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = h.root
+		out, _ := cmd.CombinedOutput()
+		return string(out)
+	}
+	out := h.run("2026-12-01T18:00", "save", "-m", "x")
+	if !strings.Contains(out, "git-ignored") {
+		t.Fatalf("save: %s", out)
+	}
+	if files := git("ls-files"); strings.Contains(files, ".wd2law") || !strings.Contains(files, "CLAUDE.md") {
+		t.Fatalf("tracked after save: %s", files)
+	}
+	// once force-added, .wd2law is tracked and save commits it again
+	git("add", "-f", ".wd2law/project.yaml")
+	git("commit", "-qm", "track")
+	h.run("2026-12-02T18:00", "save", "-m", "y")
+	if st := git("status", "--porcelain"); strings.Contains(st, ".wd2law") {
+		t.Fatalf("tracked .wd2law not committed: %s", st)
+	}
+	if files := git("ls-files", ".wd2law"); !strings.Contains(files, "handoff.md") || strings.Contains(files, "local/") {
+		t.Fatalf("forced add: %s", files)
+	}
+}
