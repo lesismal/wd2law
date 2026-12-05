@@ -86,6 +86,8 @@ wd2law report --since 2026-12-01 --open
 wd2law status --all            # 所有已注册的项目
 ```
 
+`wd2law -h`（以及 `wd2law <命令> -h`）在以下情况输出简体中文帮助：`--lang zh`、`WD2LAW_LANG=zh`、在语言为 `zh` 的项目内，或系统 locale 为 `zh_CN`。
+
 批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。数据格式见 [docs/spec.zh-CN.md](docs/spec.zh-CN.md)。
 
 ## 开发

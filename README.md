@@ -86,6 +86,8 @@ wd2law report --since 2026-12-01 --open
 wd2law status --all            # every registered project
 ```
 
+`wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale.
+
 Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)). The data format is described in [docs/spec.md](docs/spec.md).
 
 ## Develop

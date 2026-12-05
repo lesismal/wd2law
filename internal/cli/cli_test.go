@@ -286,3 +286,45 @@ func TestSaveIgnoredDir(t *testing.T) {
 		t.Fatalf("forced add: %s", files)
 	}
 }
+
+func TestHelpZh(t *testing.T) {
+	t.Setenv("WD2LAW_LANG", "")
+	t.Setenv("LC_ALL", "")
+	t.Setenv("LC_MESSAGES", "")
+	t.Setenv("LANG", "en_US.UTF-8")
+	dir := t.TempDir()
+	help := func(args ...string) string {
+		var out, errb bytes.Buffer
+		if code := Main(append(args, "-C", dir), &out, &errb); code != 0 {
+			t.Fatalf("%v: exit %d: %s", args, code, errb.String())
+		}
+		return out.String()
+	}
+	if out := help("-h"); !strings.Contains(out, "Usage:") {
+		t.Fatalf("default help not English: %s", out)
+	}
+	if out := help("-h", "--lang", "zh"); !strings.Contains(out, "用法") || !strings.Contains(out, "进度概览") {
+		t.Fatalf("--lang zh: %s", out)
+	}
+	if out := help("done", "--help", "--lang", "zh-CN"); !strings.Contains(out, "完成任务") {
+		t.Fatalf("command help zh: %s", out)
+	}
+	t.Setenv("LANG", "zh_CN.UTF-8")
+	if out := help("help"); !strings.Contains(out, "用法") {
+		t.Fatalf("LANG zh: %s", out)
+	}
+	t.Setenv("WD2LAW_LANG", "en")
+	if out := help("help"); !strings.Contains(out, "Usage:") {
+		t.Fatalf("WD2LAW_LANG overrides LANG: %s", out)
+	}
+	for _, c := range commands {
+		if _, ok := usageZh[c.name]; !ok {
+			t.Errorf("command %q has no Chinese help", c.name)
+		}
+	}
+	for v, want := range map[string]bool{"zh": true, "zh_CN.UTF-8": true, "zh-Hans": true, "zh_TW.UTF-8": false, "zh-Hant": false, "en_US": false} {
+		if isZh(v) != want {
+			t.Errorf("isZh(%q) = %v", v, !want)
+		}
+	}
+}

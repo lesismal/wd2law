@@ -131,7 +131,11 @@ func reg(name, usage string, run func(e *Env) error) {
 // Main runs the CLI and returns an exit code.
 func Main(argv []string, out, errw io.Writer) int {
 	if len(argv) == 0 || argv[0] == "help" || argv[0] == "-h" || argv[0] == "--help" {
-		printUsage(out)
+		var rest []string
+		if len(argv) > 0 {
+			rest = argv[1:]
+		}
+		printUsage(out, helpZh(Parse(rest)))
 		return 0
 	}
 	if argv[0] == "version" || argv[0] == "--version" || argv[0] == "-v" {
@@ -148,7 +152,7 @@ func Main(argv []string, out, errw io.Writer) int {
 	for _, c := range commands {
 		if c.name == name {
 			if args.Bool("help") || args.Bool("h") {
-				fmt.Fprintf(out, "wd2law %s %s\n", c.name, c.usage)
+				fmt.Fprintf(out, "wd2law %s %s\n", c.name, usageOf(c, helpZh(args)))
 				return 0
 			}
 			if err := c.run(e); err != nil {
@@ -163,20 +167,8 @@ func Main(argv []string, out, errw io.Writer) int {
 		}
 	}
 	fmt.Fprintf(errw, "wd2law: unknown command %q\n", name)
-	printUsage(errw)
+	printUsage(errw, helpZh(args))
 	return 2
-}
-
-func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "wd2law — project management for AI coding agents. Usage: wd2law <command> [args] [--flags]")
-	fmt.Fprintln(w, "global flags: -C <dir>  --agent <name>  --json")
-	for _, name := range order {
-		for _, c := range commands {
-			if c.name == name {
-				fmt.Fprintf(w, "  %-10s %s\n", c.name, c.usage)
-			}
-		}
-	}
 }
 
 type usageErr struct{ msg string }
