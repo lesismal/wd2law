@@ -1,0 +1,59 @@
+# Tests and coverage. Runs on version tags and on demand, never on ordinary pushes.
+# Formal tags (vX.Y.Z) run it through release.yml instead, so it does not run twice.
+name: CI
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "!v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Configure git
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.com
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+      - name: Coverage summary
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
+          {
+            echo "## Coverage: $total"
+            echo
+            echo '| function | coverage |'
+            echo '|---|---|'
+            go tool cover -func=coverage.out | grep -v '^total:' | sort -k3 -n | head -20 |
+              awk '{print "| `" $1 " " $2 "` | " $3 " |"}'
+            echo
+            echo "_Lowest 20 functions. Full report in the coverage artifact._"
+          } >> "$GITHUB_STEP_SUMMARY"
+          go tool cover -html=coverage.out -o coverage.html
+      - name: Upload coverage
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.out
+            coverage.html

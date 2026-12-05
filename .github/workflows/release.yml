@@ -1,0 +1,43 @@
+# Formal releases: a vX.Y.Z tag runs the tests, then builds binaries for
+# every platform and publishes them as a GitHub release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: sh scripts/build-release.sh "$GITHUB_REF_NAME" dist
+      - name: Check the binary reports the tag
+        run: |
+          tar -xzf "dist/wd2law_${GITHUB_REF_NAME#v}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
+          got=$("$RUNNER_TEMP/wd2law_${GITHUB_REF_NAME#v}_linux_amd64/wd2law" version)
+          echo "$got"
+          [ "$got" = "wd2law ${GITHUB_REF_NAME#v}" ]
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+          fi

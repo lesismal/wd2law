@@ -95,3 +95,20 @@ go test ./...
 ```
 
 [ROADMAP.md](ROADMAP.md) and [DEVPLAN.md](DEVPLAN.md) describe the direction. Progress is tracked with wd2law itself in `.wd2law/`.
+
+### CI and releases
+
+GitHub Actions does not run on ordinary commits and pushes. It runs on tags and on demand:
+
+| trigger | what runs |
+|---|---|
+| tag `vX.Y.Z` (formal version) | tests and coverage, then binaries for Linux, macOS and Windows (amd64 and arm64). They are published as a GitHub release with `SHA256SUMS`. |
+| any other `v*` tag, e.g. `v0.3.0-rc1` | tests and coverage only |
+| Actions → CI → Run workflow | tests and coverage on any branch |
+
+The tests run with `-race` on Linux and macOS. The coverage total and the 20 least-covered functions appear on the run's summary page. The full HTML report is in the `coverage` artifact.
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0   # release
+sh scripts/build-release.sh 0.2.0 dist     # same archives, built locally
+```

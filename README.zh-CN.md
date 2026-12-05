@@ -95,3 +95,20 @@ go test ./...
 ```
 
 [ROADMAP.zh-CN.md](ROADMAP.zh-CN.md) 和 [DEVPLAN.zh-CN.md](DEVPLAN.zh-CN.md) 描述了项目方向。进度用 wd2law 自身在 `.wd2law/` 中跟踪。
+
+### CI 与发布
+
+GitHub Actions 不在普通提交和推送时运行，只由 tag 触发或手动运行：
+
+| 触发方式 | 运行内容 |
+|---|---|
+| tag `vX.Y.Z`（正式版本） | 测试和覆盖率，然后编译 Linux、macOS、Windows（amd64 和 arm64）的二进制文件，连同 `SHA256SUMS` 发布为 GitHub Release |
+| 其他 `v*` tag，例如 `v0.3.0-rc1` | 只跑测试和覆盖率 |
+| Actions → CI → Run workflow | 在任意分支上跑测试和覆盖率 |
+
+测试在 Linux 和 macOS 上以 `-race` 运行。覆盖率总数和覆盖最低的 20 个函数显示在该次运行的摘要页上，完整的 HTML 报告在 `coverage` artifact 中。
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0   # 发布
+sh scripts/build-release.sh 0.2.0 dist     # 在本地生成同样的压缩包
+```
