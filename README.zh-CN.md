@@ -5,7 +5,7 @@
 **w**or**d** **to** **law**（取自 "word to law"：把一句话变成要遵守的规矩）—— 面向 AI 编程 agent 的项目管理工具。一个小巧的 Go CLI，加上几个 skill 和斜杠命令，让 Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi、Hermes 和 DeepSeek Harness 使用同一套工作流：roadmap → dev-plan → 工作 session → 交接 → 完成 → 报告。
 
 - **纯文件，放在仓库里。** `.wd2law/` 以 Markdown/YAML/JSONL 保存里程碑、任务、session、决策和事件日志。提交它即可在另一台机器上继续；也可以 git-ignore 它，只留在本地。
-- **谁、何时、在哪。** 每条记录和事件都带有时间、人、agent、设备和分支。
+- **谁、何时、在哪。** 每条记录和事件都带有时间、人、agent 和分支，从不记录机器名或个人路径。
 - **规则真正生效。** `wd2law done` 会先执行项目的 build 和测试，并确认已满足哪些验收标准，然后才标记完成。`wd2law doctor` 会指出格式正确但内容不合理的记录，例如标题写成状态词、没有 session 就完成的任务。可选的 Claude Code hooks 会在每次开始会话时带入上下文，并在 session 之外有改动时提醒。
 - **任务与代码关联。** session 记录期间的提交。session 之外的提交会在 `wd2law context` 中提示，可用 `wd2law task adopt` 补录。并行的 agent 会认领任务，认领在 git worktree 之间可见，两个 agent 不会领到同一个任务。任务和里程碑可以设置 token 预算。
 - **Token 统计。** `wd2law tokens` 读取本机上 Claude Code、Codex、DeepSeek Harness 和 Hermes 的日志（只读数量，从不读内容）。它按人、agent、模型、代码模块、里程碑、任务和天拆分用量，并可估算成本。

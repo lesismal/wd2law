@@ -266,11 +266,11 @@ func share(a, b int64) float64 {
 // TokensCSV writes the raw (hourly) usage records.
 func TokensCSV(w io.Writer, d *Data) error {
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"hour", "person", "agent", "model", "device", "branch", "session", "tasks", "milestone", "module",
+	_ = cw.Write([]string{"hour", "person", "agent", "model", "branch", "session", "tasks", "milestone", "module",
 		"input", "output", "cache_read", "cache_write", "total", "calls"})
 	if d.Tokens != nil {
 		for _, r := range d.Tokens.Records {
-			_ = cw.Write([]string{r.TS, r.By, r.Agent, r.Model, r.Device, r.Branch, r.Session, strings.Join(r.Tasks, ";"), r.Ms, r.Module,
+			_ = cw.Write([]string{r.TS, r.By, r.Agent, r.Model, r.Branch, r.Session, strings.Join(r.Tasks, ";"), r.Ms, r.Module,
 				fmt.Sprint(r.In), fmt.Sprint(r.Out), fmt.Sprint(r.CR), fmt.Sprint(r.CW), fmt.Sprint(r.Total()), fmt.Sprint(r.N)})
 		}
 	}

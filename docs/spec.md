@@ -6,7 +6,7 @@
 
 | scope | location | content |
 |---|---|---|
-| global | `~/.wd2law/` (`$WD2LAW_HOME`) | `projects.json` registry of this device's projects (`wd2law projects`; a project registers itself on first use), `installed.json` install manifest, `skills/` for agents without native skills, `reports/` portfolio decks |
+| global | `~/.wd2law/` (`$WD2LAW_HOME`) | `projects.json` registry of this machine's projects (`wd2law projects`; a project registers itself on first use), `installed.json` install manifest, `skills/` for agents without native skills, `reports/` portfolio decks |
 | project | `<repo>/.wd2law/` | everything below |
 
 The project is found by walking up from the current directory to the nearest `.wd2law/project.yaml`.
@@ -24,16 +24,19 @@ The project is found by walking up from the current directory to the nearest `.w
   decisions/D<nnn>-<slug>.md   ADR
   handoff.md                   last handoff (wd2law save)
   events/YYYY-MM.jsonl         append-only event log
-  usage/<device>/YYYY-MM.jsonl token usage, appended only by that device
+  usage/YYYY-MM.jsonl          token usage, appended by everyone
   rules/project.md             project rules (synced into CLAUDE.md / AGENTS.md / GEMINI.md)
   reports/                     generated reports       (git-ignored)
-  local/state.json             this device's current session (git-ignored)
-  local/usage-cursor.json      what this device has already counted (git-ignored)
+  .gitattributes               *.jsonl merge=union (git merges appended logs line by line)
+  local/state.json             this checkout's current and past sessions (git-ignored)
+  local/usage-cursor.json      what this checkout has already counted (git-ignored)
 ```
 
-One record per file and a monthly append-only log keep git merges between devices conflict-free in practice. `wd2law` tolerates conflict markers in the event log.
+One record per file and monthly append-only logs keep git merges between collaborators conflict-free. The logs are merged with git's union driver, and `wd2law` still tolerates conflict markers in them.
 
-To keep the state private, add `/.wd2law/` to the repo's `.gitignore`. `wd2law save` then writes the handoff but commits only the rules files, and the state stays on this device.
+Shared data never names a machine. Everything that is specific to one copy of the repository (the current session, the sessions started here, the usage cursor, task claims) lives in that checkout's git-ignored `local/` or in the git common dir. Each clone and each worktree is its own checkout.
+
+To keep the state private, add `/.wd2law/` to the repo's `.gitignore`. `wd2law save` then writes the handoff but commits only the rules files, and the state stays in this checkout.
 
 ## Paths
 
@@ -41,7 +44,7 @@ Shared files are committed and read by every collaborator, so they never store o
 - paths inside the project become relative to the project root, and the root itself becomes `.`;
 - other paths under a home directory become `~/…`. This covers the current user's home and the `/Users/<name>`, `/home/<name>` and `C:\Users\<name>` forms from any machine.
 
-This applies to records, notes, handoffs, events and usage. `local/` keeps absolute paths because it is this device's own state. `wd2law doctor` reports older files that still contain absolute paths, and `--fix` rewrites them.
+This applies to records, notes, handoffs, events and usage. `local/` keeps absolute paths because it is this checkout's own state. `wd2law doctor` reports older files that still contain absolute paths, and `--fix` rewrites them.
 
 ## Records
 
@@ -58,13 +61,13 @@ Markdown files with YAML frontmatter. Every record carries the common fields:
 | `refs` | related ids, commits, PRs, URLs |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | stamped by the CLI |
 
-Extra fields: milestone `order`; task `milestone`, `deps`, `actual_min`, `commits`, `claim {by, actor, device, branch, session, at}`; session `intent`, `tasks`, `actor`, `device`, `branch`, `last`, `next`, `blockers`, `start_commit`, `commits`.
+Extra fields: milestone `order`; task `milestone`, `deps`, `actual_min`, `commits`, `claim {by, actor, branch, session, at}`; session `intent`, `tasks`, `actor`, `branch`, `last`, `next`, `blockers`, `start_commit`, `commits`.
 
 Conventions wd2law itself reads (`project.yaml` `conventions`; not copied into the rules block): `verify` (`true` makes `done` run `build` then `test` and confirm acceptance criteria; new projects default to true), `verify_timeout` (default `10m`), `claim_ttl` (default `24h`), `commit_trailer` (`false` turns off the `Wd2law-Task` trailer). `lint: {ignore: [L04], stale_days: 7}` tunes `wd2law doctor`'s record checks.
 
 ## Claims, commits and record checks
 
-- `session start` claims its tasks. The claim is written to the task and to `<git common dir>/wd2law/claims.json`, so the repository's worktrees see each other before `.wd2law/` is committed. A live claim held from another agent, device or branch makes `session start` fail unless `--steal` is given. A claim ends when the session closes, when the task is done or dropped, or after `claim_ttl` without session activity.
+- `session start` claims its tasks. The claim is written to the task and to `<git common dir>/wd2law/claims.json`, so the repository's worktrees see each other before `.wd2law/` is committed. A live claim held by a session of another checkout makes `session start` fail unless `--steal` is given. A claim ends when the session closes, when the task is done or dropped, or after `claim_ttl` without session activity.
 - Commits: `checkpoint` and `close` link the session's own commits (`start_commit..HEAD`, author = `git config user.email`, no merges, not only `.wd2law/` changes) to the session and its tasks. A commit counts as untracked when it is in none of those lists, has no `Wd2law-Task` trailer, and falls outside every session window (a window runs until 1 hour after the session closes). `wd2law task adopt` turns such commits into a finished task.
 - `wd2law doctor` record checks: L01 title, L02 dates, L03 done without evidence, L04 no acceptance criteria, L05 decision sections, L06 untracked commits, L07 stale. Rule ids are stable, and new rules get new ids.
 
@@ -78,7 +81,7 @@ Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; de
 
 - milestone: `planned → active → done | dropped` — automatic: first task started → active; all tasks done/dropped → done; a task reopened → active.
 - task: `todo → doing → review → done`, plus `blocked`, `dropped`. Entering doing stamps `started_at` and defaults owner/assignee to the actor's human; done stamps `finished_at` and `actual`.
-- session: `open ⇄ paused → closed → archived`. One current session per device.
+- session: `open ⇄ paused → closed → archived`. One current session per checkout.
 - decision: `proposed → accepted → superseded`.
 
 ## People and actors
@@ -88,13 +91,11 @@ Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; de
 - A different `user.name` from the same person is kept in `aliases`. Two people who share a name but not an email become separate members (`alice`, `alice-2`).
 - A member added by name (`--owner bob`) takes Bob's key the first time Bob acts.
 
-The device is the host name plus a random machine id from `~/.wd2law/device.json`, e.g. `MacBook-Pro-3fa2`. This keeps two collaborators' identically named machines apart.
-
 The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi, DeepSeek Harness). Agent names are normalized (`claude` → `claude-code`, `deepseek-harness` → `dsh`, …), so one agent is one member. Agents get ids `agent:<name>` and are counted separately in reports.
 
 ## Events
 
-`{ts, by, actor, device, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`. Reports derive contributions from events and session durations.
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`. Reports derive contributions from events and session durations.
 
 ## Token usage
 
@@ -108,12 +109,12 @@ The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific e
 | Hermes | `~/.hermes/state.db` `sessions` table via the `sqlite3` CLI (`$HERMES_HOME`) | per session, as deltas between syncs |
 | others | `wd2law tokens add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]` | manual |
 
-Only calls whose working directory is inside the project count. A per-device cursor makes syncs incremental and repeatable without double counting.
+Only calls whose working directory is inside the project count. A per-checkout cursor makes syncs incremental and repeatable without double counting.
 
-Record (hourly aggregate): `{ts, agent, src, model, by, device, branch, session, tasks, ms, module, in, out, cr, cw, reason, n, manual}`. `in` is uncached input; `cr`/`cw` are cache reads and writes; total = in + out + cr + cw.
+Record (hourly aggregate): `{ts, agent, src, model, by, branch, session, tasks, ms, module, in, out, cr, cw, reason, n, manual}`. `in` is uncached input; `cr`/`cw` are cache reads and writes; total = in + out + cr + cw.
 
 Attribution:
-- **person**: the owner of the wd2law session running on this device at that time, otherwise the device's git user.
+- **person**: the owner of the wd2law session that was running in this checkout at that time, otherwise this checkout's git user.
 - **session, tasks, milestone**: that session, its tasks and the first task's milestone. Usage is split evenly when a session covers several tasks.
 - **module**: files touched in the same user turn, mapped through `project.yaml` `modules: {name: [globs]}`. Otherwise the folder is used: the top-level folder, or two levels under `internal/`, `pkg/`, `cmd/`, `src/`, `apps/`, `packages/` and similar. Usage is split evenly over the modules in a turn. Turns without files are recorded as `-` (unattributed).
 

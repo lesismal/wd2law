@@ -1,5 +1,5 @@
 ---
-description: Write a handoff and commit wd2law state so another device/agent can continue
+description: Write a handoff and commit wd2law state so another person, agent or machine can continue
 argument-hint: "[note]"
 ---
 1. If a session is open: `wd2law session checkpoint -m "<where things stand>" --next "<next steps>"`.

@@ -57,9 +57,10 @@ func saveSharedClaims(s *store.Store, m map[string]store.Claim) {
 	}
 }
 
-// mineClaim reports whether a claim was made from this agent, device and branch.
+// mineClaim reports whether a claim is held by a session of this checkout
+// (each clone and worktree keeps its own sessions in local/).
 func mineClaim(s *store.Store, c *store.Claim) bool {
-	return c.Actor == s.Who.Actor() && c.Device == s.Who.Device && c.Branch == s.Who.Branch
+	return s.Here(c.Session)
 }
 
 // claimAlive reports whether a claim still holds: its session is open and active within the TTL.
@@ -97,7 +98,7 @@ func activeClaim(s *store.Store, t *store.Task, shared map[string]store.Claim) *
 	return best
 }
 
-// othersClaim is a live claim on t held by another agent, device or branch.
+// othersClaim is a live claim on t held by a session of another checkout.
 func othersClaim(s *store.Store, t *store.Task, shared map[string]store.Claim) *store.Claim {
 	if c := activeClaim(s, t, shared); c != nil && !mineClaim(s, c) {
 		return c
@@ -106,7 +107,7 @@ func othersClaim(s *store.Store, t *store.Task, shared map[string]store.Claim) *
 }
 
 func claimDesc(c *store.Claim) string {
-	out := fmt.Sprintf("%s (%s) on %s", c.By, c.Actor, c.Device)
+	out := fmt.Sprintf("%s (%s)", c.By, c.Actor)
 	if c.Branch != "" {
 		out += " [" + c.Branch + "]"
 	}
@@ -121,8 +122,8 @@ func claimTasks(s *store.Store, x *store.Session, ids []string) {
 		if err != nil || t.Status == store.TaskDone || t.Status == store.TaskDropped {
 			continue
 		}
-		c := store.Claim{By: s.MemberID(), Actor: s.Who.Actor(), Device: s.Who.Device, Branch: s.Who.Branch, Session: x.ID, At: store.NowStr()}
-		if o := t.Claim; o == nil || o.Session != c.Session || o.Device != c.Device || o.Branch != c.Branch || o.Actor != c.Actor {
+		c := store.Claim{By: s.MemberID(), Actor: s.Who.Actor(), Branch: s.Who.Branch, Session: x.ID, At: store.NowStr()}
+		if o := t.Claim; o == nil || o.Session != c.Session || o.Branch != c.Branch || o.Actor != c.Actor {
 			t.Claim = &c // the task file changes only when the holder does; activity is read from the session
 			_ = s.SaveTask(t)
 		}

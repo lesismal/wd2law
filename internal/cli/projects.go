@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	reg("projects", "[list] | add [DIR...] | scan DIR [--depth N] | remove NAME|PATH... | prune   registered projects on this device (~/.wd2law/projects.json)", cmdProjects)
+	reg("projects", "[list] | add [DIR...] | scan DIR [--depth N] | remove NAME|PATH... | prune   projects registered on this machine (~/.wd2law/projects.json)", cmdProjects)
 }
 
 // projectInfo is one row of `wd2law projects`.

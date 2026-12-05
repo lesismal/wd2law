@@ -12,7 +12,7 @@ import (
 )
 
 func init() {
-	reg("tokens", "[sync] | [--by person,agent,model,module,ms,task,session,day,device] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]", cmdTokens)
+	reg("tokens", "[sync] | [--by person,agent,model,module,ms,task,session,day,branch] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]", cmdTokens)
 }
 
 // autoSync collects new usage quietly; it never fails the calling command.
@@ -56,7 +56,7 @@ func cmdTokens(e *Env) error {
 			return strconv.ParseInt(v, 10, 64)
 		}
 		r := usage.Record{TS: hourOf(store.Now()).Format(time.RFC3339), Manual: true, N: 1,
-			Agent: a.Str("agent"), Model: a.Str("model"), Module: a.Str("module"), By: s.MemberID(), Device: s.Who.Device, Branch: s.Who.Branch}
+			Agent: a.Str("agent"), Model: a.Str("model"), Module: a.Str("module"), By: s.MemberID(), Branch: s.Who.Branch}
 		if a.Has("member") {
 			r.By = s.ResolveMember(a.Str("member"))
 		}
@@ -181,7 +181,7 @@ func costStr(r usage.Row) string {
 
 func dimLabel(e *Env, d string) string {
 	zh := map[string]string{"person": "按人", "agent": "按 agent", "model": "按模型", "module": "按模块", "ms": "按里程碑",
-		"task": "按任务", "session": "按 session", "day": "按天", "device": "按设备"}
+		"task": "按任务", "session": "按 session", "day": "按天", "branch": "按分支"}
 	if e.zh {
 		return zh[d]
 	}

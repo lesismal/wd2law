@@ -21,7 +21,6 @@ func (s *Store) EmitMeta(kind, id, from, to, note string, meta map[string]string
 		TS:     NowStr(),
 		By:     s.MemberID(),
 		Actor:  s.Who.Actor(),
-		Device: s.Who.Device,
 		Branch: s.Who.Branch,
 		Kind:   kind,
 		ID:     id,

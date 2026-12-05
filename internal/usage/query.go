@@ -10,7 +10,7 @@ import (
 )
 
 // Dimensions understood by Group.
-var Dimensions = []string{"person", "agent", "model", "module", "ms", "task", "session", "day", "device"}
+var Dimensions = []string{"person", "agent", "model", "module", "ms", "task", "session", "day", "branch"}
 
 // Row is usage summed over one value of a dimension.
 type Row struct {
@@ -117,8 +117,8 @@ func Group(recs []Record, dim string, pricing map[string]store.Price) []Row {
 			add(r.Ms, r, 1)
 		case "session":
 			add(r.Session, r, 1)
-		case "device":
-			add(r.Device, r, 1)
+		case "branch":
+			add(r.Branch, r, 1)
 		case "day":
 			add(day(r.TS), r, 1)
 		case "task":

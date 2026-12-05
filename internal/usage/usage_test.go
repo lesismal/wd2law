@@ -26,12 +26,12 @@ func setup(t *testing.T) (*store.Store, Env) {
 	if err := store.WriteFile(filepath.Join(root, ".wd2law", "project.yaml"), store.MarshalYAML(p)); err != nil {
 		t.Fatal(err)
 	}
-	s, err := store.OpenRoot(root, store.Identity{Name: "Alice", Device: "mac"})
+	s, err := store.OpenRoot(root, store.Identity{Name: "Alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// a wd2law session from 10:00 to 11:00 on this device
-	x := &store.Session{Meta: s.NewMeta("S1", "work", store.SessClosed), Tasks: []string{"M1-T02"}, Device: "mac", Actor: "agent:claude-code"}
+	x := &store.Session{Meta: s.NewMeta("S1", "work", store.SessClosed), Tasks: []string{"M1-T02"}, Actor: "agent:claude-code"}
 	x.Owner, x.StartedAt, x.FinishedAt = "alice", "2026-12-05T10:00:00+08:00", "2026-12-05T11:00:00+08:00"
 	if err := s.SaveSession(x); err != nil {
 		t.Fatal(err)

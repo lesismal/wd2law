@@ -18,7 +18,7 @@ type Stats struct {
 	Errors  []string
 }
 
-// Sync reads new usage from this device's agent logs and appends it to .wd2law/usage/.
+// Sync reads new usage from the agent logs on this machine and appends it to .wd2law/usage/.
 func Sync(s *store.Store, env Env) (*Stats, error) {
 	if env.Home == "" {
 		env.Home, _ = os.UserHomeDir()
@@ -137,13 +137,22 @@ func keysOf(rs []Raw) []string {
 // tasks, milestone and code module.
 func Attribute(s *store.Store, raws []Raw) []Record {
 	sessions, _ := s.Sessions(true)
+	me := s.MemberID()
+	// the agent logs read here belong to sessions run in this checkout; a checkout
+	// without that history (older data) falls back to this person's sessions
 	var mine []*store.Session
 	for _, x := range sessions {
-		if x.Device == s.Who.Device || (x.Device == s.Who.Host && s.Who.Host != "") {
+		if s.Here(x.ID) {
 			mine = append(mine, x)
 		}
 	}
-	me := s.MemberID()
+	if len(mine) == 0 {
+		for _, x := range sessions {
+			if x.Owner == me {
+				mine = append(mine, x)
+			}
+		}
+	}
 	now := store.Now()
 	find := func(t time.Time) *store.Session {
 		var best *store.Session
@@ -188,8 +197,7 @@ func Attribute(s *store.Store, raws []Raw) []Record {
 		}
 		lt := r.TS.In(store.Zone())
 		t := time.Date(lt.Year(), lt.Month(), lt.Day(), lt.Hour(), 0, 0, 0, store.Zone())
-		rec := Record{TS: t.Format(time.RFC3339), Agent: r.Agent, Src: r.Src, Model: r.Model, By: me,
-			Device: s.Who.Device, Branch: r.Branch}
+		rec := Record{TS: t.Format(time.RFC3339), Agent: r.Agent, Src: r.Src, Model: r.Model, By: me, Branch: r.Branch}
 		if x := find(r.TS); x != nil {
 			rec.Session, rec.Tasks, rec.By = x.ID, x.Tasks, x.Owner
 			if len(x.Tasks) > 0 {

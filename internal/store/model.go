@@ -131,7 +131,6 @@ type Claim struct {
 	Task    string `yaml:"-" json:"task,omitempty"`
 	By      string `yaml:"by" json:"by"`
 	Actor   string `yaml:"actor" json:"actor"`
-	Device  string `yaml:"device" json:"device"`
 	Branch  string `yaml:"branch,omitempty" json:"branch,omitempty"`
 	Session string `yaml:"session" json:"session"`
 	At      string `yaml:"at" json:"at"`
@@ -143,7 +142,6 @@ type Session struct {
 	Intent   string   `yaml:"intent" json:"intent"`
 	Tasks    []string `yaml:"tasks,omitempty" json:"tasks,omitempty"`
 	Actor    string   `yaml:"actor" json:"actor"`
-	Device   string   `yaml:"device" json:"device"`
 	Branch   string   `yaml:"branch,omitempty" json:"branch,omitempty"`
 	Last     string   `yaml:"last,omitempty" json:"last,omitempty"`
 	Next     []string `yaml:"next,omitempty" json:"next,omitempty"`
@@ -166,7 +164,6 @@ type Event struct {
 	TS     string `json:"ts"`
 	By     string `json:"by"`
 	Actor  string `json:"actor"`
-	Device string `json:"device"`
 	Branch string `json:"branch,omitempty"`
 	Kind   string `json:"kind"`
 	ID     string `json:"id,omitempty"`

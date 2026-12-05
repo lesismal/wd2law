@@ -1,6 +1,8 @@
 package store
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -64,15 +66,20 @@ func TestMembersAcrossMachines(t *testing.T) {
 	}
 }
 
-func TestDeviceID(t *testing.T) {
+func TestNoMachineIdentity(t *testing.T) {
 	t.Setenv("WD2LAW_HOME", filepath.Join(t.TempDir(), "home"))
-	a, b := DetectIdentity(t.TempDir(), ""), DetectIdentity(t.TempDir(), "")
-	if a.Device != b.Device || !strings.HasPrefix(a.Device, a.Host+"-") || len(a.Device) != len(a.Host)+5 {
-		t.Fatalf("device %q host %q / %q", a.Device, a.Host, b.Device)
+	h, _ := os.Hostname()
+	w := DetectIdentity(t.TempDir(), "")
+	if b, _ := json.Marshal(w); h != "" && strings.Contains(string(b), h) {
+		t.Fatalf("identity carries the host name: %s", b)
 	}
-	t.Setenv("WD2LAW_HOME", filepath.Join(t.TempDir(), "other-machine"))
-	if c := DetectIdentity(t.TempDir(), ""); c.Device == a.Device {
-		t.Fatal("two machines with one host name share a device id")
+	// sessions belong to the checkout that ran them, not to a machine name
+	s := newStore(t)
+	s.SetCurrentSession("S1")
+	s.SetCurrentSession("S2")
+	s.SetCurrentSession("")
+	if !s.Here("S1") || !s.Here("S2") || s.Here("S3") || s.Here("") {
+		t.Fatal("checkout session history")
 	}
 }
 

@@ -70,7 +70,7 @@ func (h *harness) git(args ...string) string {
 }
 
 func (h *harness) store() *store.Store {
-	s, err := store.Open(h.root, store.Identity{Name: "Alice", Device: "test"})
+	s, err := store.Open(h.root, store.Identity{Name: "Alice"})
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -799,5 +799,98 @@ func TestBudget(t *testing.T) {
 	md, _ := os.ReadFile(filepath.Join(h.root, ".wd2law", "reports", "2026-12-01", "report.md"))
 	if !strings.Contains(string(md), "over token budget 115% (10k)") {
 		t.Fatalf("report risks:\n%s", md)
+	}
+}
+
+func TestNoMachineNames(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--agents", "claude")
+	h.run("2026-12-01T09:01", "ms", "add", "Core")
+	h.run("2026-12-01T09:02", "task", "add", "M0", "First")
+	h.run("2026-12-01T09:03", "session", "start", "M0-T01")
+	h.run("2026-12-01T09:04", "save", "-m", "x")
+	host, _ := os.Hostname()
+	host = strings.SplitN(host, ".", 2)[0]
+	scan := func() []string {
+		var bad []string
+		filepath.WalkDir(filepath.Join(h.root, ".wd2law"), func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.Contains(p, string(filepath.Separator)+"local"+string(filepath.Separator)) {
+				return nil
+			}
+			b, _ := os.ReadFile(p)
+			if strings.Contains(string(b), "device") || (len(host) > 3 && strings.Contains(string(b), host)) {
+				bad = append(bad, p)
+			}
+			return nil
+		})
+		return bad
+	}
+	if bad := scan(); len(bad) != 0 {
+		t.Fatalf("machine names stored in %v", bad)
+	}
+	// data from older versions: device fields and per-machine usage folders
+	d := filepath.Join(h.root, ".wd2law")
+	os.MkdirAll(filepath.Join(d, "usage", "old-mac"), 0o755)
+	os.WriteFile(filepath.Join(d, "usage", "old-mac", "2026-11.jsonl"),
+		[]byte(`{"ts":"2026-11-30T10:00:00+08:00","agent":"codex","by":"alice","device":"old-mac","module":"api","in":5,"out":7,"n":1}`+"\n"), 0o644)
+	ev := filepath.Join(d, "events", "2026-11.jsonl")
+	os.WriteFile(ev, []byte(`{"ts":"2026-11-30T10:00:00+08:00","by":"alice","actor":"human","device":"old-mac","kind":"save"}`+"\n<<<<<<< HEAD\n"), 0o644)
+	sess := filepath.Join(d, "sessions", "active", "Sold.md")
+	os.WriteFile(sess, []byte("---\nid: Sold\ntitle: old\nstatus: paused\nactor: human\ndevice: old-mac\n---\n\nnotes\n"), 0o644)
+	if errs := h.fail("2026-12-01T09:05", "doctor"); !strings.Contains(errs, "problem") {
+		t.Fatal(errs)
+	}
+	var out, errb bytes.Buffer
+	Main([]string{"doctor", "--fix", "-C", h.root}, &out, &errb)
+	if !strings.Contains(out.String(), "machine names in 3 shared file(s)") {
+		t.Fatalf("doctor --fix: %s %s", out.String(), errb.String())
+	}
+	if bad := scan(); len(bad) != 0 {
+		t.Fatalf("after fix: %v", bad)
+	}
+	if b, _ := os.ReadFile(ev); !strings.Contains(string(b), "<<<<<<< HEAD") || !strings.Contains(string(b), `"kind":"save"`) {
+		t.Fatalf("event log damaged: %s", b)
+	}
+	if b, _ := os.ReadFile(sess); !strings.Contains(string(b), "status: paused") || !strings.Contains(string(b), "notes") {
+		t.Fatalf("session damaged: %s", b)
+	}
+	if b, err := os.ReadFile(filepath.Join(d, "usage", "2026-11.jsonl")); err != nil || !strings.Contains(string(b), `"out":7`) {
+		t.Fatalf("usage not moved: %s %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(d, "usage", "old-mac")); err == nil {
+		t.Fatal("per-machine usage folder left behind")
+	}
+}
+
+// Two collaborators append to the same monthly log on separate branches: the
+// union merge in .wd2law/.gitattributes keeps both lines without a conflict.
+func TestLogsMergeWithoutConflict(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--agents", "claude")
+	git := func(args ...string) string {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = h.root
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+		return string(out)
+	}
+	os.WriteFile(filepath.Join(h.root, ".gitignore"), []byte(".home/\n"), 0o644)
+	git("add", "-A")
+	git("commit", "-qm", "init")
+	base := strings.TrimSpace(git("rev-parse", "--abbrev-ref", "HEAD"))
+	git("checkout", "-qb", "bob")
+	h.run("2026-12-01T10:00", "ms", "add", "Bob's milestone")
+	git("add", "-A")
+	git("commit", "-qm", "bob")
+	git("checkout", "-q", base)
+	h.run("2026-12-01T10:01", "decide", "Alice's decision", "--decision", "x")
+	git("add", "-A")
+	git("commit", "-qm", "alice")
+	git("merge", "-q", "--no-edit", "bob")
+	b, _ := os.ReadFile(filepath.Join(h.root, ".wd2law", "events", "2026-12.jsonl"))
+	if strings.Contains(string(b), "<<<<<<<") || !strings.Contains(string(b), "ms.add") || !strings.Contains(string(b), "decision.add") {
+		t.Fatalf("merged log:\n%s", b)
 	}
 }

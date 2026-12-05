@@ -15,14 +15,13 @@ import (
 	"github.com/lesismal/wd2law/internal/store"
 )
 
-// Record is one aggregated line of .wd2law/usage/<device>/YYYY-MM.jsonl.
+// Record is one aggregated line of .wd2law/usage/YYYY-MM.jsonl.
 type Record struct {
 	TS      string   `json:"ts"` // start of the hour, RFC 3339
 	Agent   string   `json:"agent"`
 	Src     string   `json:"src,omitempty"` // the agent's own session id
 	Model   string   `json:"model,omitempty"`
 	By      string   `json:"by"`
-	Device  string   `json:"device"`
 	Branch  string   `json:"branch,omitempty"`
 	Session string   `json:"session,omitempty"` // wd2law session
 	Tasks   []string `json:"tasks,omitempty"`
@@ -53,9 +52,11 @@ type Raw struct {
 	In, Out, CR, CW, Reason int64
 }
 
-// Load reads all usage records of a project (every device).
+// Load reads all usage records of a project, from everyone.
 func Load(s *store.Store) ([]Record, error) {
-	files, _ := filepath.Glob(s.Path("usage", "*", "*.jsonl"))
+	files, _ := filepath.Glob(s.Path("usage", "*.jsonl"))
+	legacy, _ := filepath.Glob(s.Path("usage", "*", "*.jsonl")) // older per-machine layout
+	files = append(files, legacy...)
 	sort.Strings(files)
 	var out []Record
 	for _, fn := range files {
@@ -76,16 +77,16 @@ func Load(s *store.Store) ([]Record, error) {
 	return out, nil
 }
 
-// Append adds records to this device's monthly files.
+// Append adds records to the monthly files, which every collaborator appends
+// to; .wd2law/.gitattributes merges them with git's union driver.
 func Append(s *store.Store, recs []Record) error {
 	byFile := map[string][]Record{}
-	dev := store.Slug(s.Who.Device)
 	for _, r := range recs {
 		t, ok := store.ParseTime(r.TS)
 		if !ok {
 			t = store.Now()
 		}
-		fn := s.Path("usage", dev, t.Format("2006-01")+".jsonl")
+		fn := s.Path("usage", t.In(store.Zone()).Format("2006-01")+".jsonl")
 		byFile[fn] = append(byFile[fn], r)
 	}
 	for fn, rs := range byFile {
@@ -111,7 +112,7 @@ func Append(s *store.Store, recs []Record) error {
 	return nil
 }
 
-// Cursor remembers, per device, what has been counted already.
+// Cursor remembers what this checkout has counted already (local/, git-ignored).
 type Cursor struct {
 	Files  map[string]*FileCursor `json:"files"`
 	Hermes map[string][5]int64    `json:"hermes,omitempty"` // session id -> last totals in,out,cr,cw,reason
@@ -127,7 +128,7 @@ type FileCursor struct {
 
 func cursorPath(s *store.Store) string { return s.Path("local", "usage-cursor.json") }
 
-// LoadCursor reads the device cursor.
+// LoadCursor reads the cursor.
 func LoadCursor(s *store.Store) *Cursor {
 	c := &Cursor{}
 	if b, err := os.ReadFile(cursorPath(s)); err == nil {
@@ -142,7 +143,7 @@ func LoadCursor(s *store.Store) *Cursor {
 	return c
 }
 
-// Save writes the device cursor.
+// Save writes the cursor.
 func (c *Cursor) Save(s *store.Store) error {
 	b, _ := json.Marshal(c)
 	return store.WriteFile(cursorPath(s), b)

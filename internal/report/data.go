@@ -104,7 +104,7 @@ type SessionRow struct {
 	Tasks  []string `json:"tasks,omitempty"`
 	Owner  string   `json:"owner"`
 	Actor  string   `json:"actor"`
-	Device string   `json:"device"`
+	Branch string   `json:"branch,omitempty"`
 	Since  string   `json:"since"`
 	Last   string   `json:"last,omitempty"`
 	Next   []string `json:"next,omitempty"`
@@ -329,7 +329,7 @@ func Compute(s *store.Store, f Filter) (*Data, error) {
 			continue
 		}
 		d.Sessions = append(d.Sessions, SessionRow{ID: x.ID, Intent: x.Intent, Tasks: x.Tasks, Owner: x.Owner,
-			Actor: x.Actor, Device: x.Device, Since: x.StartedAt, Last: x.Last, Next: x.Next})
+			Actor: x.Actor, Branch: x.Branch, Since: x.StartedAt, Last: x.Last, Next: x.Next})
 	}
 	d.Tokens = tokenStats(s, f)
 	if d.Tokens != nil {

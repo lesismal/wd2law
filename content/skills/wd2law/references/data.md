@@ -7,7 +7,7 @@
 .wd2law/sessions/active/S*.md     open/paused sessions; archive/YYYY-MM/ when closed
 .wd2law/decisions/D001-*.md       ADRs
 .wd2law/handoff.md                last handoff
-.wd2law/events/YYYY-MM.jsonl      append-only events {ts,by,actor,device,branch,kind,id,from,to,note,meta}
+.wd2law/events/YYYY-MM.jsonl      append-only events {ts,by,actor,branch,kind,id,from,to,note,meta}
 .wd2law/README.md                 generated overview (do not edit)
 .wd2law/local/, reports/          not committed
 ```

@@ -347,6 +347,15 @@ func cmdDoctor(e *Env) error {
 	for _, f := range findings {
 		e.printf("⚠ %s %s %s: %s\n", f.ID, f.Rule, f.Target, f.Message)
 	}
+	if !ensureGitattributes(s, fix) {
+		report(".wd2law/.gitattributes does not union-merge the *.jsonl logs")
+	}
+	if dev := deviceData(s, fix); len(dev) > 0 {
+		report("machine names in %d shared file(s): %s", len(dev), strings.Join(dev, ", "))
+		if fix {
+			e.printf("  fixed: machine names removed\n")
+		}
+	}
 	gi, _ := os.ReadFile(s.Path(".gitignore"))
 	if !strings.Contains(string(gi), "local/") {
 		report(".wd2law/.gitignore does not ignore local/")

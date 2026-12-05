@@ -1,14 +1,11 @@
 package store
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -19,8 +16,6 @@ type Identity struct {
 	Name   string // human name (git user.name)
 	Key    string // hash of git user.email, "" when unset
 	Agent  string // agent name, "" when a human acts directly
-	Device string // host name plus this machine's id, unique among collaborators
-	Host   string // bare host name (older records used it as the device)
 	Branch string
 }
 
@@ -67,7 +62,8 @@ func ParseTime(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// DetectIdentity finds the human (git), the agent (flag/env) and the device.
+// DetectIdentity finds the human (git), the agent (flag/env) and the branch.
+// Nothing about the machine is recorded: only the repository and its people.
 func DetectIdentity(dir, agentFlag string) Identity {
 	w := Identity{
 		Name:   gitOut(dir, "config", "user.name"),
@@ -81,12 +77,6 @@ func DetectIdentity(dir, agentFlag string) Identity {
 	if w.Name == "" {
 		w.Name = "unknown"
 	}
-	h, _ := os.Hostname()
-	w.Host = strings.TrimSuffix(strings.SplitN(h, ".", 2)[0], ".local")
-	if w.Host == "" {
-		w.Host = "device"
-	}
-	w.Device = w.Host + "-" + machineID()
 	if w.Branch == "HEAD" {
 		w.Branch = ""
 	}
@@ -101,24 +91,6 @@ func EmailKey(email string) string {
 	}
 	sum := sha256.Sum256([]byte(email))
 	return hex.EncodeToString(sum[:6])
-}
-
-// machineID is a random id kept in ~/.wd2law/device.json, so two machines with
-// the same host name (e.g. "MacBook-Pro") stay separate devices.
-func machineID() string {
-	path := filepath.Join(Home(), "device.json")
-	var d struct {
-		ID string `json:"id"`
-	}
-	if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &d) == nil && d.ID != "" {
-		return d.ID
-	}
-	var r [2]byte
-	_, _ = rand.Read(r[:])
-	d.ID = hex.EncodeToString(r[:])
-	b, _ := json.Marshal(d)
-	_ = WriteFile(path, b)
-	return d.ID
 }
 
 // agentAliases maps names agents go by to one canonical name, so the same

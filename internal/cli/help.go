@@ -23,7 +23,7 @@ var usageZh = map[string]string{
 	"save":      "[-m 备注] [--code] [--push] [--no-commit]   写入 handoff.md 并提交 .wd2law/",
 	"decide":    "\"<标题>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list   决策记录（ADR）",
 	"log":       "[-n 20] [--since D] [--id X] [--kind K] [--json]   事件历史",
-	"tokens":    "[sync] | [--by person,agent,model,module,ms,task,session,day,device] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]   token 用量统计",
+	"tokens":    "[sync] | [--by person,agent,model,module,ms,task,session,day,branch] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]   token 用量统计",
 	"report":    "[--format html,svg,md,csv,json] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]   生成进度报告",
 	"rules":     "sync   重新渲染 CLAUDE.md / AGENTS.md / GEMINI.md 中的托管块",
 	"clean":     "[--days 14] [--dry-run]   归档过期会话，清理本地状态",

@@ -304,10 +304,12 @@ func (s *Store) touch(m *Meta) {
 	}
 }
 
-// ---------- device-local state ----------
+// ---------- checkout-local state (local/, git-ignored) ----------
 
 type localState struct {
 	CurrentSession string `json:"current_session"`
+	// Sessions were started or resumed in this checkout: whose agent logs here belong to them.
+	Sessions []string `json:"sessions,omitempty"`
 }
 
 func (s *Store) local() localState {
@@ -318,7 +320,7 @@ func (s *Store) local() localState {
 	return st
 }
 
-// CurrentSession is this device's current session id.
+// CurrentSession is this checkout's current session id.
 func (s *Store) CurrentSession() string {
 	id := s.local().CurrentSession
 	if id == "" {
@@ -330,12 +332,21 @@ func (s *Store) CurrentSession() string {
 	return id
 }
 
-// SetCurrentSession records this device's current session.
+// SetCurrentSession records this checkout's current session.
 func (s *Store) SetCurrentSession(id string) {
 	st := s.local()
 	st.CurrentSession = id
+	if id != "" && !Contains(st.Sessions, id) {
+		st.Sessions = append(st.Sessions, id)
+	}
 	b, _ := json.MarshalIndent(st, "", "  ")
 	_ = WriteFile(s.Path("local", "state.json"), b)
+}
+
+// Here reports whether session id was started or resumed in this checkout.
+func (s *Store) Here(id string) bool {
+	st := s.local()
+	return id != "" && (st.CurrentSession == id || Contains(st.Sessions, id))
 }
 
 // Minutes between two timestamps (0 if unparsable).

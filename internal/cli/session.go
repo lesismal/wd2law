@@ -36,7 +36,7 @@ func (e *Env) currentSession(s *store.Store, id string) (*store.Session, error) 
 		id = s.CurrentSession()
 	}
 	if id == "" {
-		return nil, fmt.Errorf("%s", e.t("no current session on this device (see `wd2law context`)", "本设备没有当前 session（见 `wd2law context`）"))
+		return nil, fmt.Errorf("%s", e.t("no current session in this checkout (see `wd2law context`)", "当前工作目录没有进行中的 session（见 `wd2law context`）"))
 	}
 	return s.Session(id)
 }
@@ -82,7 +82,7 @@ func cmdSession(e *Env) error {
 		}
 		intent := a.Str("msg")
 		x := &store.Session{Meta: s.NewMeta(store.NewSessionID(), "", store.SessOpen),
-			Actor: s.Who.Actor(), Device: s.Who.Device, Branch: s.Who.Branch}
+			Actor: s.Who.Actor(), Branch: s.Who.Branch}
 		x.Owner = s.MemberID()
 		s.AgentID()
 		x.StartedAt = x.CreatedAt
@@ -168,12 +168,12 @@ func cmdSession(e *Env) error {
 		}
 		from := x.Status
 		x.Status = store.SessOpen
-		x.Device, x.Branch = s.Who.Device, s.Who.Branch
+		x.Branch = s.Who.Branch
 		x.Actor = s.Who.Actor()
 		if x.StartCommit == "" {
 			x.StartCommit = headShort(s.Root)
 		}
-		x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "resume", "on "+s.Who.Device)
+		x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "resume", strings.TrimSpace(onBranch(s.Who.Branch)))
 		if err := s.SaveSession(x); err != nil {
 			return err
 		}
@@ -187,7 +187,7 @@ func cmdSession(e *Env) error {
 			}
 		}
 		claimTasks(s, x, x.Tasks)
-		_ = s.Emit("session.resume", x.ID, from, store.SessOpen, s.Who.Device)
+		_ = s.Emit("session.resume", x.ID, from, store.SessOpen, "")
 		e.printf("session %s resumed · %s\n", x.ID, x.Intent)
 		if x.Last != "" {
 			e.printf("last: %s\n", x.Last)
@@ -235,7 +235,7 @@ func cmdSession(e *Env) error {
 			if x.ID == cur {
 				mark = "*"
 			}
-			e.printf("%s%s [%s] @%s %s %s · %s · %s\n", mark, x.ID, x.Status, x.Owner, x.Actor, x.Device, strings.Join(x.Tasks, ","), oneLine(x.Intent, 60))
+			e.printf("%s%s [%s] @%s %s%s · %s · %s\n", mark, x.ID, x.Status, x.Owner, x.Actor, onBranch(x.Branch), strings.Join(x.Tasks, ","), oneLine(x.Intent, 60))
 		}
 	case "show":
 		x, err := e.currentSession(s, e.pos(1))
@@ -245,7 +245,7 @@ func cmdSession(e *Env) error {
 		if a.Bool("json") {
 			return e.jsonOut(x)
 		}
-		e.printf("%s [%s] @%s %s %s %s · since %s\nintent: %s\ntasks: %s\n", x.ID, x.Status, x.Owner, x.Actor, x.Device, x.Branch,
+		e.printf("%s [%s] @%s %s%s · since %s\nintent: %s\ntasks: %s\n", x.ID, x.Status, x.Owner, x.Actor, onBranch(x.Branch),
 			short(x.StartedAt), x.Intent, strings.Join(x.Tasks, ","))
 		if len(x.Commits) > 0 {
 			e.printf("commits: %s\n", strings.Join(x.Commits, ","))
@@ -455,7 +455,6 @@ type handoff struct {
 	CreatedAt string   `yaml:"created_at"`
 	CreatedBy string   `yaml:"created_by"`
 	Actor     string   `yaml:"actor"`
-	Device    string   `yaml:"device"`
 	Branch    string   `yaml:"branch,omitempty"`
 	Commit    string   `yaml:"commit,omitempty"`
 	Note      string   `yaml:"note,omitempty"`
@@ -469,14 +468,14 @@ func cmdSave(e *Env) error {
 	}
 	a := e.Args
 	autoSync(s)
-	h := handoff{CreatedAt: store.NowStr(), CreatedBy: s.MemberID(), Actor: s.Who.Actor(), Device: s.Who.Device,
+	h := handoff{CreatedAt: store.NowStr(), CreatedBy: s.MemberID(), Actor: s.Who.Actor(),
 		Branch: s.Who.Branch, Commit: git(s.Root, "rev-parse", "--short", "HEAD"), Note: a.Str("msg")}
 	var b strings.Builder
 	xs, _ := s.Sessions(false)
 	for _, x := range xs {
 		h.Sessions = append(h.Sessions, x.ID)
 		fmt.Fprintf(&b, "## %s [%s] %s\n", x.ID, x.Status, x.Intent)
-		fmt.Fprintf(&b, "- by %s (%s) on %s, since %s, tasks %s\n", x.Owner, x.Actor, x.Device, short(x.StartedAt), strings.Join(x.Tasks, ","))
+		fmt.Fprintf(&b, "- by %s (%s)%s, since %s, tasks %s\n", x.Owner, x.Actor, onBranch(x.Branch), short(x.StartedAt), strings.Join(x.Tasks, ","))
 		if x.Last != "" {
 			fmt.Fprintf(&b, "- last: %s\n", x.Last)
 		}
@@ -508,8 +507,8 @@ func cmdSave(e *Env) error {
 	forced := false // .wd2law already staged with -f
 	if ignored(s.Root, filepath.Join(store.DirName, "project.yaml")) {
 		// .wd2law/ is kept out of git on purpose: never force it in
-		e.printf("%s\n", e.t(".wd2law/ is git-ignored: state not committed, other devices will not see this handoff",
-			".wd2law/ 已被 git 忽略：状态未提交，其他设备看不到这次交接"))
+		e.printf("%s\n", e.t(".wd2law/ is git-ignored: state not committed, nobody else will see this handoff",
+			".wd2law/ 已被 git 忽略：状态未提交，其他人看不到这次交接"))
 	} else {
 		paths = append(paths, store.DirName)
 		if ignored(s.Root, filepath.Join(store.DirName, "x.md")) {
@@ -548,7 +547,7 @@ func cmdSave(e *Env) error {
 		if h.Note != "" {
 			msg += " — " + oneLine(h.Note, 60)
 		}
-		msg += fmt.Sprintf("\n\nby %s (%s) on %s", h.CreatedBy, h.Actor, h.Device)
+		msg += fmt.Sprintf("\n\nby %s (%s)%s", h.CreatedBy, h.Actor, onBranch(h.Branch))
 		commitArgs := []string{"commit", "-m", msg}
 		if !a.Bool("code") {
 			commitArgs = append(commitArgs, "--")
@@ -565,7 +564,7 @@ func cmdSave(e *Env) error {
 		}
 		e.printf("pushed\n")
 	} else if out := git(s.Root, "status", "-sb"); strings.Contains(out, "ahead") {
-		e.printf("%s\n", e.t("not pushed (use --push to share with other devices)", "未推送（加 --push 才能让其他设备拉取）"))
+		e.printf("%s\n", e.t("not pushed (use --push to share it)", "未推送（加 --push 才能共享给他人）"))
 	}
 	return nil
 }

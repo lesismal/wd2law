@@ -795,7 +795,7 @@ func cmdLog(e *Env) error {
 		return e.jsonOut(out)
 	}
 	for _, ev := range out {
-		e.printf("%s %s %s/%s %s %s", short(ev.TS), ev.Kind, ev.By, strings.TrimPrefix(ev.Actor, "agent:"), ev.Device, ev.ID)
+		e.printf("%s %s %s/%s%s %s", short(ev.TS), ev.Kind, ev.By, strings.TrimPrefix(ev.Actor, "agent:"), onBranch(ev.Branch), ev.ID)
 		if ev.From != "" || ev.To != "" {
 			e.printf(" %s→%s", ev.From, ev.To)
 		}

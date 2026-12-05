@@ -1,6 +1,6 @@
 ---
 name: wd2law
-description: Project management through the wd2law CLI — roadmap, milestones, tasks, work sessions, handoffs between devices/agents, progress. Use when the repo has a .wd2law/ directory, or the user mentions wd2law, roadmap, dev-plan, milestones, progress, handoff, or continuing previous work.
+description: Project management through the wd2law CLI — roadmap, milestones, tasks, work sessions, handoffs between people/agents, progress. Use when the repo has a .wd2law/ directory, or the user mentions wd2law, roadmap, dev-plan, milestones, progress, handoff, or continuing previous work.
 ---
 # wd2law
 

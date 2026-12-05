@@ -122,6 +122,11 @@ func cmdInit(e *Env) error {
 	for _, sub := range []string{"sessions/active", "decisions", "events", "rules"} {
 		_ = os.MkdirAll(filepath.Join(dir, sub), 0o755)
 	}
+	if ga, _ := os.ReadFile(filepath.Join(dir, ".gitattributes")); !strings.Contains(string(ga), "*.jsonl merge=union") {
+		if err := store.WriteFile(filepath.Join(dir, ".gitattributes"), append(ga, gitattributes...)); err != nil {
+			return err
+		}
+	}
 	if err := store.WriteFile(filepath.Join(dir, ".gitignore"), []byte("local/\nreports/\n*.tmp\n")); err != nil {
 		return err
 	}
@@ -232,13 +237,13 @@ func rulesBlock(s *store.Store) string {
 		b.WriteString("## wd2law 项目管理\n")
 		b.WriteString("- 项目状态在 `.wd2law/`，只通过 `wd2law` CLI 修改，不要整体读取；开始或继续工作先运行 `wd2law context`。\n")
 		b.WriteString("- 在 session 中做任务：`wd2law session start <任务>`；暂停或上下文很长时 `wd2law session checkpoint -m \"进展\" --next \"下一步\"`。\n")
-		b.WriteString("- 任务完成用 `wd2law done` 并按其输出清理；换设备交接用 `wd2law save`。命令详见 `wd2law` skill。\n")
+		b.WriteString("- 任务完成用 `wd2law done` 并按其输出清理；交接用 `wd2law save`。命令详见 `wd2law` skill。\n")
 		b.WriteString("\n### 项目规则\n")
 	} else {
 		b.WriteString("## wd2law project management\n")
 		b.WriteString("- Project state is in `.wd2law/`; change it only via the `wd2law` CLI and never read it wholesale. Start or resume work with `wd2law context`.\n")
 		b.WriteString("- Work on tasks inside a session: `wd2law session start <task>`; before pausing or when context is long: `wd2law session checkpoint -m \"progress\" --next \"next step\"`.\n")
-		b.WriteString("- Finished task: `wd2law done`, then clean up what it lists; hand off to another device: `wd2law save`. Details: the `wd2law` skill.\n")
+		b.WriteString("- Finished task: `wd2law done`, then clean up what it lists; hand off: `wd2law save`. Details: the `wd2law` skill.\n")
 		b.WriteString("\n### Project rules\n")
 	}
 	if r, err := os.ReadFile(s.Path("rules", "project.md")); err == nil {
@@ -354,7 +359,7 @@ func printStatus(e *Env, d *report.Data) {
 		}
 	}
 	for _, x := range d.Sessions {
-		e.printf("  session %s @%s %s %s · %s\n", x.ID, x.Owner, x.Actor, x.Device, oneLine(x.Intent, 50))
+		e.printf("  session %s @%s %s%s · %s\n", x.ID, x.Owner, x.Actor, onBranch(x.Branch), oneLine(x.Intent, 50))
 	}
 }
 
@@ -407,7 +412,7 @@ func cmdContext(e *Env) error {
 			"handoff": handoffSummary(s), "sessions": d.Sessions, "current_task": task, "next_task": next, "totals": d.Totals})
 	}
 	t := d.Totals
-	e.printf("%s · %s · %s@%s", s.Project.Name, store.Now().Format("2006-01-02 15:04"), s.Who.Name, s.Who.Device)
+	e.printf("%s · %s · %s", s.Project.Name, store.Now().Format("2006-01-02 15:04"), s.Who.Name)
 	if s.Who.Branch != "" {
 		e.printf(" (%s)", s.Who.Branch)
 	}
@@ -421,7 +426,7 @@ func cmdContext(e *Env) error {
 		if x.ID == cur {
 			mark = "*"
 		}
-		e.printf("%ssession %s @%s %s %s since %s · %s\n", mark, x.ID, x.Owner, x.Actor, x.Device, short(x.Since), oneLine(x.Intent, 80))
+		e.printf("%ssession %s @%s %s%s since %s · %s\n", mark, x.ID, x.Owner, x.Actor, onBranch(x.Branch), short(x.Since), oneLine(x.Intent, 80))
 		if x.Last != "" {
 			e.printf("   last: %s\n", oneLine(x.Last, 160))
 		}
@@ -455,8 +460,8 @@ func cmdContext(e *Env) error {
 		e.printf("%s %s · %s\n", e.t("elsewhere:", "其他工作区："), c.Task, claimDesc(&c))
 	}
 	if cur == "" && len(d.Sessions) > 0 {
-		e.printf("%s\n", e.t("no current session on this device; resume one with `wd2law session resume <id>` or start a new one",
-			"本设备没有当前 session；用 `wd2law session resume <id>` 接续，或开始新的 session"))
+		e.printf("%s\n", e.t("no current session in this checkout; resume one with `wd2law session resume <id>` or start a new one",
+			"当前工作目录没有进行中的 session；用 `wd2law session resume <id>` 接续，或开始新的 session"))
 	}
 	for _, r := range d.Tasks {
 		if (r.Status == store.TaskDoing || r.Status == store.TaskReview || r.Status == store.TaskBlocked) && !shown[r.ID] {
@@ -522,15 +527,23 @@ func handoffSummary(s *store.Store) string {
 	h := &struct {
 		At   string `yaml:"created_at"`
 		By   string `yaml:"created_by"`
-		Dev  string `yaml:"device"`
+		Br   string `yaml:"branch"`
 		Note string `yaml:"note"`
 	}{}
 	if _, err := store.ParseDoc(b, h); err != nil {
 		return ""
 	}
-	out := fmt.Sprintf("%s by %s on %s", short(h.At), h.By, h.Dev)
+	out := fmt.Sprintf("%s by %s%s", short(h.At), h.By, onBranch(h.Br))
 	if h.Note != "" {
 		out += " · " + oneLine(h.Note, 200)
 	}
 	return out
+}
+
+// onBranch renders " [branch]", or nothing.
+func onBranch(b string) string {
+	if b == "" {
+		return ""
+	}
+	return " [" + b + "]"
 }

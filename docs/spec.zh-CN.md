@@ -24,16 +24,19 @@
   decisions/D<nnn>-<slug>.md   ADR
   handoff.md                   最近一次交接（wd2law save）
   events/YYYY-MM.jsonl         只追加的事件日志
-  usage/<device>/YYYY-MM.jsonl token 用量，只由该设备追加
+  usage/YYYY-MM.jsonl          token 用量，所有人追加
   rules/project.md             项目规则（同步到 CLAUDE.md / AGENTS.md / GEMINI.md）
   reports/                     生成的报告             （git-ignored）
-  local/state.json             本设备的当前 session   （git-ignored）
-  local/usage-cursor.json      本设备已统计到的位置   （git-ignored）
+  .gitattributes               *.jsonl merge=union（git 按行合并追加的日志）
+  local/state.json             本工作目录当前和曾经的 session（git-ignored）
+  local/usage-cursor.json      本工作目录已统计到的位置（git-ignored）
 ```
 
-一个文件一条记录，加上按月只追加的日志，使多设备之间的 git 合并在实践中不会冲突。`wd2law` 能容忍事件日志中的冲突标记。
+一个文件一条记录，加上按月只追加的日志，使协作者之间的 git 合并不会冲突。日志用 git 的 union 驱动合并，`wd2law` 也能容忍其中的冲突标记。
 
-若要让状态保持私有，把 `/.wd2law/` 加入仓库的 `.gitignore`。此时 `wd2law save` 仍会写交接，但只提交规则文件，状态留在本设备上。
+共享数据从不记录机器名。只属于某一份仓库副本的内容都放在该工作目录被 git 忽略的 `local/` 或 git common dir 中，包括当前 session、在此开始过的 session、用量游标和任务认领。每个 clone、每个 worktree 都是独立的工作目录。
+
+若要让状态保持私有，把 `/.wd2law/` 加入仓库的 `.gitignore`。此时 `wd2law save` 仍会写交接，但只提交规则文件，状态留在本工作目录中。
 
 ## 路径
 
@@ -41,7 +44,7 @@
 - 项目内的路径改为相对项目根目录的路径，根目录本身写作 `.`；
 - 其他位于用户主目录下的路径改为 `~/…`。这包括当前用户的主目录，也包括任何机器上 `/Users/<name>`、`/home/<name>`、`C:\Users\<name>` 形式的路径。
 
-记录、备注、交接、事件和 token 用量都遵循这条规则。`local/` 是本设备自己的状态，保留绝对路径。`wd2law doctor` 会报告仍含绝对路径的旧文件，加 `--fix` 即可改写。
+记录、备注、交接、事件和 token 用量都遵循这条规则。`local/` 是本工作目录自己的状态，保留绝对路径。`wd2law doctor` 会报告仍含绝对路径的旧文件，加 `--fix` 即可改写。
 
 ## 记录
 
@@ -57,13 +60,13 @@
 | `refs` | 相关 id、提交、PR、URL |
 | `created_at`、`created_by`、`updated_at`、`updated_by` | 由 CLI 自动写入 |
 
-额外字段：里程碑 `order`；任务 `milestone`、`deps`、`actual_min`、`commits`、`claim {by, actor, device, branch, session, at}`、`budget`（`500k`、`2M`、`$5`，只警告）；session `intent`、`tasks`、`actor`、`device`、`branch`、`last`、`next`、`blockers`、`start_commit`、`commits`。
+额外字段：里程碑 `order`；任务 `milestone`、`deps`、`actual_min`、`commits`、`claim {by, actor, branch, session, at}`、`budget`（`500k`、`2M`、`$5`，只警告）；session `intent`、`tasks`、`actor`、`branch`、`last`、`next`、`blockers`、`start_commit`、`commits`。
 
 wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规则区块）：`verify`（`true` 时 `done` 先执行 `build`、`test` 并确认验收标准；新项目默认 true）、`verify_timeout`（默认 `10m`）、`claim_ttl`（默认 `24h`）、`commit_trailer`（`false` 关闭 `Wd2law-Task` trailer）。`lint: {ignore: [L04], stale_days: 7}` 调整 `wd2law doctor` 的记录检查。
 
 ## 认领、提交与记录检查
 
-- `session start` 认领任务：写入任务文件和 `<git common dir>/wd2law/claims.json`，同一仓库的多个 worktree 在提交 `.wd2law/` 之前也能互相看到。其他 agent、设备或分支持有有效认领时，`session start` 会失败，加 `--steal` 才能接手。认领在以下情况结束：session 关闭；任务 done 或 dropped；session 超过 `claim_ttl` 没有活动。
+- `session start` 认领任务：写入任务文件和 `<git common dir>/wd2law/claims.json`，同一仓库的多个 worktree 在提交 `.wd2law/` 之前也能互相看到。其他工作目录的 session 持有有效认领时，`session start` 会失败，加 `--steal` 才能接手。认领在以下情况结束：session 关闭；任务 done 或 dropped；session 超过 `claim_ttl` 没有活动。
 - 提交：`checkpoint`、`close` 把本 session 自己的提交关联到 session 及其任务。范围是 `start_commit..HEAD`，作者为 `git config user.email`，不含 merge 和只改 `.wd2law/` 的提交。同时满足以下条件的提交算作"不属于任何任务"：不在这些记录里；没有 `Wd2law-Task` trailer；不在任何 session 时间窗内（时间窗延续到 session 关闭后 1 小时）。`wd2law task adopt` 为这些提交补建已完成任务。
 - `wd2law doctor` 记录检查：L01 标题、L02 日期、L03 无证据完成、L04 缺验收标准、L05 决策缺节、L06 未归属提交、L07 长期无进展。规则 ID 固定不变，新规则使用新 ID。
 
@@ -77,7 +80,7 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 
 - 里程碑：`planned → active → done | dropped` —— 自动流转：第一个任务开始 → active；所有任务 done/dropped → done；有任务重新打开 → active。
 - 任务：`todo → doing → review → done`，另有 `blocked`、`dropped`。进入 doing 时写入 `started_at`，owner/assignee 默认设为执行者对应的人；done 时写入 `finished_at` 和 `actual`。
-- session：`open ⇄ paused → closed → archived`。每台设备只有一个当前 session。
+- session：`open ⇄ paused → closed → archived`。每个工作目录只有一个当前 session。
 - 决策：`proposed → accepted → superseded`。
 
 ## 人员与执行者
@@ -87,13 +90,11 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 - 同一人用了不同的 `user.name`，会记入 `aliases`。同名但邮箱不同的两个人是两个成员（`alice`、`alice-2`）。
 - 按名字添加的成员（`--owner bob`）会在 Bob 第一次操作时获得他的 key。
 
-设备是主机名加上 `~/.wd2law/device.json` 中的随机机器 id，例如 `MacBook-Pro-3fa2`，这样两位协作者同名的机器不会混在一起。
-
 agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环境变量（Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Hermes、pi、DeepSeek Harness）。agent 名称会归一（`claude` → `claude-code`、`deepseek-harness` → `dsh` 等），同一个 agent 只算一个成员。agent 的 id 为 `agent:<name>`，在报告中单独统计。
 
 ## 事件
 
-`{ts, by, actor, device, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`。报告根据事件和 session 时长计算贡献。
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`。报告根据事件和 session 时长计算贡献。
 
 ## Token 用量
 
@@ -107,12 +108,12 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 | Hermes | 通过 `sqlite3` CLI 读取 `~/.hermes/state.db` 的 `sessions` 表（`$HERMES_HOME`） | 每个 session，记录两次同步之间的增量 |
 | 其他 | `wd2law tokens add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]` | 手动 |
 
-只统计工作目录位于项目内的调用。每台设备各有一个游标，使同步可增量、可重复执行且不会重复计数。
+只统计工作目录位于项目内的调用。每个工作目录各有一个游标，使同步可增量、可重复执行且不会重复计数。
 
-记录（按小时汇总）：`{ts, agent, src, model, by, device, branch, session, tasks, ms, module, in, out, cr, cw, reason, n, manual}`。`in` 是未命中缓存的输入；`cr`/`cw` 是缓存读和写；总量 = in + out + cr + cw。
+记录（按小时汇总）：`{ts, agent, src, model, by, branch, session, tasks, ms, module, in, out, cr, cw, reason, n, manual}`。`in` 是未命中缓存的输入；`cr`/`cw` 是缓存读和写；总量 = in + out + cr + cw。
 
 归属：
-- **人**：当时在本设备上运行的 wd2law session 的 owner，否则为本设备的 git 用户。
+- **人**：当时在本工作目录中运行的 wd2law session 的 owner，否则为本工作目录的 git 用户。
 - **session、任务、里程碑**：该 session、它的任务以及第一个任务所属的里程碑。一个 session 涉及多个任务时，用量平均分摊。
 - **模块**：同一轮用户对话中涉及的文件，通过 `project.yaml` 的 `modules: {name: [globs]}` 映射。否则按目录归属：取顶层目录，或在 `internal/`、`pkg/`、`cmd/`、`src/`、`apps/`、`packages/` 等目录下取两级。一轮涉及多个模块时用量平均分摊。没有涉及文件的轮次记为 `-`（未归属）。
 

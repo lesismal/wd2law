@@ -5,7 +5,7 @@
 **w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi, Hermes and DeepSeek Harness the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
 
 - **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine, or git-ignore it to keep it local.
-- **Who, when, where.** Every record and event carries times, the human, the agent, the device and the branch.
+- **Who, when, where.** Every record and event carries times, the human, the agent and the branch, never a machine name or a personal path.
 - **Rules that hold.** `wd2law done` runs the project's build and tests and asks which acceptance criteria are met before it marks a task done. `wd2law doctor` flags records that parse but make no sense, such as a status word as a title or a task done with no session. Optional Claude Code hooks bring the context into each new session and catch work done outside a session.
 - **Work and code stay linked.** Sessions record the commits made in them. Commits made outside any session show up in `wd2law context`, and `wd2law task adopt` records them. Parallel agents claim tasks, and a claim is visible across git worktrees, so two agents do not pick the same task. Tasks and milestones can carry token budgets.
 - **Token accounting.** `wd2law tokens` reads Claude Code, Codex, DeepSeek Harness and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
@@ -73,7 +73,7 @@ In your agent, inside a repo:
 | `/wd2law-done` | verifies the task, marks it done, archives the session and lists cleanup |
 | `/wd2law-save` | writes a handoff and commits `.wd2law/` (`--push` to share) |
 | `/wd2law-status`, `/wd2law-report` | progress view, or a report deck |
-| `/wd2law-projects` | every project registered on this device: progress, milestone, sessions, tokens, last activity |
+| `/wd2law-projects` | every project registered on this machine: progress, milestone, sessions, tokens, last activity |
 | `/wd2law-tokens` | token usage by person, agent, model, module, milestone, task or day |
 | `/wd2law-log` | event history: what changed, who, when |
 | `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-rules`, `/wd2law-install` | review, ADRs, upkeep, installing or removing agent files |
