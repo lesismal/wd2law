@@ -133,8 +133,8 @@ func cmdTokens(e *Env) error {
 		return e.jsonOut(out)
 	}
 	if len(total) == 0 {
-		e.printf("%s\n", e.t("no token usage recorded yet (supported: Claude Code, Codex, Hermes; others: `wd2law tokens add`)",
-			"还没有 token 记录（自动采集：Claude Code、Codex、Hermes；其他 agent 用 `wd2law tokens add`）"))
+		e.printf("%s\n", e.t("no token usage recorded yet (supported: Claude Code, Codex, DeepSeek Harness, Hermes; others: `wd2law tokens add`)",
+			"还没有 token 记录（自动采集：Claude Code、Codex、DeepSeek Harness、Hermes；其他 agent 用 `wd2law tokens add`）"))
 		return nil
 	}
 	t := total[0]

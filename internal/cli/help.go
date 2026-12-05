@@ -27,10 +27,10 @@ var usageZh = map[string]string{
 	"report":    "[--format html,svg,md,csv,json] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]   生成进度报告",
 	"rules":     "sync   重新渲染 CLAUDE.md / AGENTS.md / GEMINI.md 中的托管块",
 	"clean":     "[--days 14] [--dry-run]   归档过期会话，清理本地状态",
-	"install":   "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,generic] [--project] [--force] [--dry-run]   （默认：本机已发现的 agent）",
+	"install":   "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run]   （默认：本机已发现的 agent）",
 	"uninstall": "[--agent a,b] [--project]   只移除 wd2law 安装的文件",
 	"doctor":    "[--fix]   检查数据、规则块和安装",
-	"projects":  "列出已注册的项目（~/.wd2law/projects.json）",
+	"projects":  "[list] | add [DIR...] | scan DIR [--depth N] | remove NAME|PATH... | prune   本机已注册的项目（~/.wd2law/projects.json）",
 }
 
 // helpZh decides whether help is shown in Simplified Chinese:

@@ -22,7 +22,7 @@ type Adapter struct {
 	Detect   string // home-relative dir whose presence means "installed"
 	Skills   string // home-relative skills dir; "" = no native skills
 	Commands string // home-relative commands dir; "" = none
-	Format   string // md | md-plain | toml
+	Format   string // md | md-plain | toml | dsh
 	// project-scope dirs (relative to repo root); "" = unsupported
 	PSkills, PCommands string
 	Note               string
@@ -39,6 +39,9 @@ var Adapters = []Adapter{
 	{Name: "opencode", Detect: ".config/opencode", Commands: ".config/opencode/command", Format: "md", PCommands: ".opencode/command"},
 	{Name: "pi", Detect: ".pi", Skills: ".pi/agent/skills", Commands: ".pi/agent/prompts", Format: "md"},
 	{Name: "hermes", Detect: ".hermes", Skills: ".hermes/skills/wd2law", Note: "commands live inside the wd2law skill: say \"wd2law-<name>\""},
+	// DeepSeek Harness (CLI and Desktop) reads ~/.dsh/skills; commands become user-only skills there.
+	{Name: "dsh", Detect: ".dsh", Skills: ".dsh/skills", Commands: ".dsh/skills", Format: "dsh",
+		PSkills: ".dsh/skills", PCommands: ".dsh/skills", Note: "commands appear as /wd2law-<name>"},
 	{Name: "generic", Note: "skills and commands under ~/.wd2law/skills; point your agent's rules at them"},
 }
 
@@ -49,6 +52,8 @@ func Find(name string) (Adapter, bool) {
 		name = "claude"
 	case "gemini-cli":
 		name = "gemini"
+	case "deepseek", "deepseek-harness", "dsh-desktop", "deepseek-harness-desktop":
+		name = "dsh"
 	case "t3", "t3code", "t3-code":
 		name = "codex" // T3 Code drives Codex/Claude; their adapters apply
 	}
@@ -176,6 +181,12 @@ func Plan(a Adapter, root string) ([]File, error) {
 			hint = SharedDir() + "/wd2law"
 		}
 		switch a.Format {
+		case "dsh":
+			// a skill bundle of the same name (wd2law-report) already covers the command
+			if _, err := fs.Stat(content.FS, path.Join("skills", name, "SKILL.md")); err == nil {
+				continue
+			}
+			out = append(out, File{filepath.Join(base, commands, name+".md"), dshCommand(b, name)})
 		case "toml":
 			out = append(out, File{filepath.Join(base, commands, name+".toml"), Convert(b, "toml", hint)})
 		default:
@@ -207,6 +218,15 @@ func Convert(b []byte, format, skillHint string) []byte {
 		return b
 	}
 	return []byte(front + body)
+}
+
+// dshCommand renders a command as a DeepSeek Harness flat skill that only the
+// user can invoke (/name), so it never enters the model's skill catalog.
+func dshCommand(b []byte, name string) []byte {
+	_, desc, body := splitFront(b)
+	body = strings.ReplaceAll(body, " $ARGUMENTS", "")
+	body = strings.ReplaceAll(body, "$ARGUMENTS", "")
+	return []byte(fmt.Sprintf("---\nname: %s\ndescription: %q\ndisable-model-invocation: true\n---\n%s\n", name, desc, strings.TrimSpace(body)))
 }
 
 func splitFront(b []byte) (front, desc, body string) {

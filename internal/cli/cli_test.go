@@ -328,3 +328,47 @@ func TestHelpZh(t *testing.T) {
 		}
 	}
 }
+
+func TestProjects(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--type", "cli", "--agents", "claude")
+	h.run("2026-12-01T09:01", "ms", "add", "Core")
+	h.run("2026-12-01T09:02", "task", "add", "M0", "First")
+	out := h.run("2026-12-01T10:00", "projects")
+	if !strings.Contains(out, "PROJECT") || !strings.Contains(out, "0% 0/1") || !strings.Contains(out, "M0 Core") {
+		t.Fatalf("list: %s", out)
+	}
+	// a clone that never ran init registers itself on first use
+	other := filepath.Join(h.root, "nested", "other")
+	os.MkdirAll(filepath.Join(other, ".wd2law"), 0o755)
+	os.WriteFile(filepath.Join(other, ".wd2law", "project.yaml"), []byte("schema_version: 1\nname: other\ntype: cli\nlanguage: zh\n"), 0o644)
+	var buf, errb bytes.Buffer
+	if Main([]string{"status", "-C", other}, &buf, &errb) != 0 {
+		t.Fatalf("status other: %s", errb.String())
+	}
+	var rows []projectInfo
+	json.Unmarshal([]byte(h.run("2026-12-01T10:01", "projects", "--json")), &rows)
+	byName := map[string]projectInfo{}
+	for _, r := range rows {
+		byName[r.Name] = r
+	}
+	if len(rows) != 2 || byName["other"].Language != "zh" || byName[filepath.Base(h.root)].Tasks != 1 {
+		t.Fatalf("json: %+v", rows)
+	}
+	// remove, scan back, then a vanished project is listed as missing and pruned
+	h.run("2026-12-01T10:02", "projects", "remove", "other")
+	if out := h.run("2026-12-01T10:03", "projects", "scan", h.root); !strings.Contains(out, "2 found") {
+		t.Fatalf("scan: %s", out)
+	}
+	os.RemoveAll(other)
+	if out := h.run("2026-12-01T10:04", "projects"); !strings.Contains(out, "missing") {
+		t.Fatalf("missing: %s", out)
+	}
+	if out := h.run("2026-12-01T10:05", "projects", "prune"); !strings.Contains(out, "1 pruned") {
+		t.Fatalf("prune: %s", out)
+	}
+	h.fail("2026-12-01T10:06", "projects", "remove", "nope")
+	if dispWidth("ab中文") != 6 {
+		t.Fatal("display width")
+	}
+}

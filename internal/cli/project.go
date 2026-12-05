@@ -23,7 +23,6 @@ func init() {
 	reg("status", "[--all] [--json]   progress overview", cmdStatus)
 	reg("context", "[--json]   minimal context to start or resume work", cmdContext)
 	reg("rules", "sync   re-render the managed block in CLAUDE.md / AGENTS.md / GEMINI.md", cmdRules)
-	reg("projects", "list registered projects (~/.wd2law/projects.json)", cmdProjects)
 }
 
 func cmdInit(e *Env) error {
@@ -361,17 +360,6 @@ func statusAll(e *Env) error {
 	}
 	if len(all) == 0 {
 		e.printf("no registered projects\n")
-	}
-	return nil
-}
-
-func cmdProjects(e *Env) error {
-	reg := store.Registry()
-	if e.Args.Bool("json") {
-		return e.jsonOut(reg)
-	}
-	for _, r := range reg {
-		e.printf("%-20s %s · %s\n", r.Name, r.Root, short(r.Seen))
 	}
 	return nil
 }

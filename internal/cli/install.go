@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	reg("install", "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,generic] [--project] [--force] [--dry-run]   (default: agents found on this machine)", cmdInstall)
+	reg("install", "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run]   (default: agents found on this machine)", cmdInstall)
 	reg("uninstall", "[--agent a,b] [--project]   remove only files wd2law installed", cmdUninstall)
 	reg("doctor", "[--fix]   check data, rules blocks and installs", cmdDoctor)
 }

@@ -6,7 +6,7 @@
 
 | 范围 | 位置 | 内容 |
 |---|---|---|
-| 全局 | `~/.wd2law/`（`$WD2LAW_HOME`） | `projects.json` 注册表、`installed.json` 安装清单、供没有原生 skill 的 agent 使用的 `skills/`、`reports/` 多项目汇总幻灯片 |
+| 全局 | `~/.wd2law/`（`$WD2LAW_HOME`） | `projects.json`：本机项目注册表（`wd2law projects`；项目首次使用时自动注册）、`installed.json` 安装清单、供没有原生 skill 的 agent 使用的 `skills/`、`reports/` 多项目汇总幻灯片 |
 | 项目 | `<repo>/.wd2law/` | 下文所述全部内容 |
 
 从当前目录逐级向上查找，最近的 `.wd2law/project.yaml` 所在即为项目。
@@ -66,7 +66,7 @@
 
 ## 人员与执行者
 
-`project.yaml` 的 `members`：`{id, name, kind: human|agent, role}`。人取自 git `user.name`；agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环境变量（Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Hermes、pi）。agent 的 id 为 `agent:<name>`，在报告中单独统计。
+`project.yaml` 的 `members`：`{id, name, kind: human|agent, role}`。人取自 git `user.name`；agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环境变量（Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Hermes、pi、DeepSeek Harness）。agent 的 id 为 `agent:<name>`，在报告中单独统计。
 
 ## 事件
 
@@ -80,6 +80,7 @@
 |---|---|---|
 | Claude Code | `~/.claude/projects/<encoded cwd>/**/*.jsonl`（`$CLAUDE_CONFIG_DIR`） | 每次模型调用，按 message id 去重；文件取自工具输入 |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl[.zst]`、`archived_sessions/`（`$CODEX_HOME`） | 每个 `token_count` 事件；文件取自 `apply_patch` |
+| DeepSeek Harness（CLI 和 Desktop） | `~/.dsh/sessions/*/*/session.v4.jsonl.zstd`（`$DSH_HOME`） | 每条 assistant 消息；文件取自 `edit`/`write` 调用 |
 | Hermes | 通过 `sqlite3` CLI 读取 `~/.hermes/state.db` 的 `sessions` 表（`$HERMES_HOME`） | 每个 session，记录两次同步之间的增量 |
 | 其他 | `wd2law tokens add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]` | 手动 |
 

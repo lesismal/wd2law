@@ -35,6 +35,21 @@ func TestInstallAll(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".hermes/skills/wd2law/wd2law/commands/done.md")); err != nil {
 		t.Fatal("hermes: commands should live inside the skill")
 	}
+	// DeepSeek Harness: skill bundles plus user-only flat skills for commands
+	dsh, err := os.ReadFile(filepath.Join(home, ".dsh/skills/wd2law-done.md"))
+	if err != nil || !strings.HasPrefix(string(dsh), "---\nname: wd2law-done\ndescription: ") ||
+		!strings.Contains(string(dsh), "disable-model-invocation: true") || strings.Contains(string(dsh), "$ARGUMENTS") {
+		t.Fatalf("dsh command: %s %v", dsh, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law/SKILL.md")); err != nil {
+		t.Fatal("dsh: skill bundle missing")
+	}
+	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law-report.md")); err == nil {
+		t.Fatal("dsh: wd2law-report command would shadow the wd2law-report skill")
+	}
+	if a, ok := Find("deepseek-harness-desktop"); !ok || a.Name != "dsh" {
+		t.Fatal("dsh alias")
+	}
 	if p := Check(); len(p) != 0 {
 		t.Fatalf("check: %v", p)
 	}

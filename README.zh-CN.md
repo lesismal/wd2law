@@ -2,11 +2,11 @@
 
 [English](README.md) | **简体中文**
 
-**w**or**d** **to** **law**（取自 "word to law"：把一句话变成要遵守的规矩）—— 面向 AI 编程 agent 的项目管理工具。一个小巧的 Go CLI，加上几个 skill 和斜杠命令，让 Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi 和 Hermes 使用同一套工作流：roadmap → dev-plan → 工作 session → 交接 → 完成 → 报告。
+**w**or**d** **to** **law**（取自 "word to law"：把一句话变成要遵守的规矩）—— 面向 AI 编程 agent 的项目管理工具。一个小巧的 Go CLI，加上几个 skill 和斜杠命令，让 Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi、Hermes 和 DeepSeek Harness 使用同一套工作流：roadmap → dev-plan → 工作 session → 交接 → 完成 → 报告。
 
 - **纯文件，放在仓库里。** `.wd2law/` 以 Markdown/YAML/JSONL 保存里程碑、任务、session、决策和事件日志。提交它即可在另一台机器上继续；也可以 git-ignore 它，只留在本地。
 - **谁、何时、在哪。** 每条记录和事件都带有时间、人、agent、设备和分支。
-- **Token 统计。** `wd2law tokens` 读取本机上 Claude Code、Codex 和 Hermes 的日志（只读数量，从不读内容）。它按人、agent、模型、代码模块、里程碑、任务和天拆分用量，并可估算成本。
+- **Token 统计。** `wd2law tokens` 读取本机上 Claude Code、Codex、DeepSeek Harness 和 Hermes 的日志（只读数量，从不读内容）。它按人、agent、模型、代码模块、里程碑、任务和天拆分用量，并可估算成本。
 - **节约 token。** 约 5 行工作流规则，2 个按需加载细节的 skill，以及简短的命令提示词。CLI 只输出 agent 需要的内容（`wd2law context`），所有数字和图表都由它自己计算。
 - **可直接用于演示的报告。** `wd2law report` 生成一份 16:9 的 HTML 幻灯片，包含以下页面：
   - KPI
@@ -37,6 +37,7 @@ git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 | Cursor、OpenCode | `/wd2law-*` | 通过 `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | 说 `wd2law-<name>` | `~/.hermes/skills/wd2law` |
+| DeepSeek Harness（CLI 和 Desktop） | `/wd2law-*` | `~/.dsh/skills` |
 
 ### 更新
 
@@ -68,6 +69,7 @@ cd wd2law && git pull && sh install.sh
 | `/wd2law-done` | 验证任务、标记完成、归档 session 并列出清理事项 |
 | `/wd2law-save` | 写交接并提交 `.wd2law/`（`--push` 用于共享） |
 | `/wd2law-status`、`/wd2law-report` | 进度视图，或报告幻灯片 |
+| `/wd2law-projects` | 本机注册的所有项目：进度、里程碑、会话、token、最近活动 |
 | `/wd2law-tokens` | 按人、agent、模型、模块、里程碑、任务或天统计 token 用量 |
 | `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-rules` | 评审、ADR、日常维护 |
 
@@ -84,6 +86,7 @@ wd2law save --push
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
 wd2law status --all            # 所有已注册的项目
+wd2law projects                # 以表格列出这些项目；add|scan|remove|prune 管理列表
 ```
 
 `wd2law -h`（以及 `wd2law <命令> -h`）在以下情况输出简体中文帮助：`--lang zh`、`WD2LAW_LANG=zh`、在语言为 `zh` 的项目内，或系统 locale 为 `zh_CN`。

@@ -2,11 +2,11 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-**w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi and Hermes the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
+**w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi, Hermes and DeepSeek Harness the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
 
 - **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine, or git-ignore it to keep it local.
 - **Who, when, where.** Every record and event carries times, the human, the agent, the device and the branch.
-- **Token accounting.** `wd2law tokens` reads Claude Code, Codex and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
+- **Token accounting.** `wd2law tokens` reads Claude Code, Codex, DeepSeek Harness and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
 - **Cheap on tokens.** About 5 lines of workflow rules, 2 skills that load details only when needed, and short command prompts. The CLI prints only what the agent needs (`wd2law context`), and it computes all numbers and charts itself.
 - **Slide-ready reports.** `wd2law report` writes a 16:9 HTML deck with these slides:
   - KPIs
@@ -37,6 +37,7 @@ The script builds the CLI with Go 1.22+ and runs `wd2law install`. That command 
 | Cursor, OpenCode | `/wd2law-*` | via `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | say `wd2law-<name>` | `~/.hermes/skills/wd2law` |
+| DeepSeek Harness (CLI and Desktop) | `/wd2law-*` | `~/.dsh/skills` |
 
 ### Update
 
@@ -68,6 +69,7 @@ In your agent, inside a repo:
 | `/wd2law-done` | verifies the task, marks it done, archives the session and lists cleanup |
 | `/wd2law-save` | writes a handoff and commits `.wd2law/` (`--push` to share) |
 | `/wd2law-status`, `/wd2law-report` | progress view, or a report deck |
+| `/wd2law-projects` | every project registered on this device: progress, milestone, sessions, tokens, last activity |
 | `/wd2law-tokens` | token usage by person, agent, model, module, milestone, task or day |
 | `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-rules` | review, ADRs, upkeep |
 
@@ -84,6 +86,7 @@ wd2law save --push
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
 wd2law status --all            # every registered project
+wd2law projects                # the same projects as a table; add|scan|remove|prune manage the list
 ```
 
 `wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale.

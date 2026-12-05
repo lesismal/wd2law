@@ -6,7 +6,7 @@
 
 | scope | location | content |
 |---|---|---|
-| global | `~/.wd2law/` (`$WD2LAW_HOME`) | `projects.json` registry, `installed.json` install manifest, `skills/` for agents without native skills, `reports/` portfolio decks |
+| global | `~/.wd2law/` (`$WD2LAW_HOME`) | `projects.json` registry of this device's projects (`wd2law projects`; a project registers itself on first use), `installed.json` install manifest, `skills/` for agents without native skills, `reports/` portfolio decks |
 | project | `<repo>/.wd2law/` | everything below |
 
 The project is found by walking up from the current directory to the nearest `.wd2law/project.yaml`.
@@ -66,7 +66,7 @@ Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; de
 
 ## People and actors
 
-`project.yaml` `members`: `{id, name, kind: human|agent, role}`. The human is the git `user.name`; the agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi). Agents get ids `agent:<name>` and are counted separately in reports.
+`project.yaml` `members`: `{id, name, kind: human|agent, role}`. The human is the git `user.name`; the agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi, DeepSeek Harness). Agents get ids `agent:<name>` and are counted separately in reports.
 
 ## Events
 
@@ -80,6 +80,7 @@ Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; de
 |---|---|---|
 | Claude Code | `~/.claude/projects/<encoded cwd>/**/*.jsonl` (`$CLAUDE_CONFIG_DIR`) | per model call, deduplicated by message id; files from tool inputs |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl[.zst]`, `archived_sessions/` (`$CODEX_HOME`) | per `token_count` event; files from `apply_patch` |
+| DeepSeek Harness (CLI and Desktop) | `~/.dsh/sessions/*/*/session.v4.jsonl.zstd` (`$DSH_HOME`) | per assistant message; files from `edit`/`write` calls |
 | Hermes | `~/.hermes/state.db` `sessions` table via the `sqlite3` CLI (`$HERMES_HOME`) | per session, as deltas between syncs |
 | others | `wd2law tokens add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]` | manual |
 

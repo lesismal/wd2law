@@ -78,6 +78,25 @@ func Sync(s *store.Store, env Env) (*Stats, error) {
 		raws = append(raws, rs...)
 		marks = append(marks, done{fc, keysOf(rs)})
 	}
+	for _, fn := range dshFiles(env) {
+		fi, err := os.Stat(fn)
+		if err != nil || fi.ModTime().Before(since) {
+			continue
+		}
+		fc, changed := cur.changed(fn, fi)
+		if !changed {
+			continue
+		}
+		rs, relevant, err := readDSH(fn, root, fc)
+		if err != nil {
+			st.Errors = append(st.Errors, err.Error())
+			fc.MTime = 0
+			continue
+		}
+		fc.Relevant = relevant
+		raws = append(raws, rs...)
+		marks = append(marks, done{fc, keysOf(rs)})
+	}
 	if rs, err := readHermes(env, root, cur, store.Now()); err != nil {
 		st.Errors = append(st.Errors, err.Error())
 	} else {

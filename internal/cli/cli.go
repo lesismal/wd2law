@@ -189,6 +189,10 @@ func (e *Env) open() (*store.Store, error) {
 		return nil, err
 	}
 	e.zh = s.Project.Language == "zh"
+	if !store.Registered(s.Root) {
+		// a clone on a new device registers itself on first use
+		_ = store.Register(s.Project.Name, s.Root)
+	}
 	return s, nil
 }
 

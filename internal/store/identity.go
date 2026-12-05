@@ -101,6 +101,8 @@ func DetectAgent(flag string) string {
 		{"CURSOR_AGENT", "cursor"},
 		{"HERMES_AGENT", "hermes"},
 		{"PI_CODING_AGENT", "pi"},
+		{"DSH_SESSION_ID", "dsh"}, // DeepSeek Harness (CLI and Desktop) sets DSH_SHELL=1 and DSH_SESSION_ID
+		{"DSH_SHELL", "dsh"},
 	}
 	for _, e := range envs {
 		if os.Getenv(e.key) != "" {

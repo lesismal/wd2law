@@ -22,6 +22,7 @@ type Env struct {
 	ClaudeDir string // ~/.claude
 	CodexDir  string // ~/.codex
 	HermesDB  string // ~/.hermes/state.db
+	DshDir    string // ~/.dsh
 }
 
 func (e Env) claude() string {
@@ -52,6 +53,16 @@ func (e Env) hermes() string {
 		return filepath.Join(v, "state.db")
 	}
 	return filepath.Join(e.Home, ".hermes", "state.db")
+}
+
+func (e Env) dsh() string {
+	if e.DshDir != "" {
+		return e.DshDir
+	}
+	if v := os.Getenv("DSH_HOME"); v != "" {
+		return v
+	}
+	return filepath.Join(e.Home, ".dsh")
 }
 
 var nonAlnum = regexp.MustCompile(`[^A-Za-z0-9]`)
@@ -229,7 +240,7 @@ func openMaybeZstd(path string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !strings.HasSuffix(path, ".zst") {
+	if !strings.HasSuffix(path, ".zst") && !strings.HasSuffix(path, ".zstd") {
 		return f, nil
 	}
 	d, err := zstd.NewReader(f)
@@ -355,6 +366,103 @@ func readCodex(path, root string, fc *FileCursor) (raws []Raw, relevant bool, er
 	}
 	if src == "" && cwd == "" {
 		return nil, false, sc.Err()
+	}
+	return raws, true, sc.Err()
+}
+
+// ---------- DeepSeek Harness: ~/.dsh/sessions/<encoded cwd>/<session>/session.v4.jsonl.zstd ----------
+
+func dshFiles(env Env) []string {
+	out, _ := filepath.Glob(filepath.Join(env.dsh(), "sessions", "*", "*", "session.v*.jsonl*"))
+	return out
+}
+
+type dshLine struct {
+	Type string          `json:"type"`
+	Seq  int64           `json:"seq"`
+	Time int64           `json:"time"` // unix ms
+	ID   string          `json:"id"`   // session record
+	Cwd  string          `json:"cwd"`  // session record
+	Data json.RawMessage `json:"data"`
+}
+
+// readDSH parses one DeepSeek Harness session log (CLI and Desktop share it);
+// it reports relevant=false for other projects.
+func readDSH(path, root string, fc *FileCursor) (raws []Raw, relevant bool, err error) {
+	rc, err := openMaybeZstd(path)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rc.Close()
+	sc := bufio.NewScanner(rc)
+	sc.Buffer(make([]byte, 1024*1024), 64*1024*1024)
+	var src, cwd string
+	turn := 0
+	turnFiles := map[int][]string{}
+	firstNew := map[int]int{} // turn -> index in raws of its first new call
+	for sc.Scan() {
+		var l dshLine
+		if json.Unmarshal(sc.Bytes(), &l) != nil {
+			continue
+		}
+		switch l.Type {
+		case "session":
+			src, cwd = l.ID, l.Cwd
+			if !within(root, cwd) {
+				return nil, false, nil
+			}
+		case "turn/start":
+			turn++
+		case "tool/call":
+			var d struct {
+				Name      string `json:"name"`
+				Arguments string `json:"arguments"`
+			}
+			if json.Unmarshal(l.Data, &d) != nil || (d.Name != "edit" && d.Name != "write") {
+				continue
+			}
+			var arg struct {
+				FilePath string `json:"file_path"`
+			}
+			if json.Unmarshal([]byte(d.Arguments), &arg) == nil && arg.FilePath != "" {
+				f := arg.FilePath
+				if !filepath.IsAbs(f) {
+					f = filepath.Join(cwd, f)
+				}
+				turnFiles[turn] = append(turnFiles[turn], f)
+			}
+		case "assistant/message":
+			var d struct {
+				Message struct {
+					Source struct {
+						Model string `json:"model"`
+					} `json:"source"`
+				} `json:"message"`
+				Usage *struct {
+					In  int64 `json:"inputTokens"`
+					Out int64 `json:"outputTokens"`
+					CR  int64 `json:"cacheReadTokens"`
+					CW  int64 `json:"cacheWriteTokens"`
+				} `json:"usage"`
+			}
+			key := fmt.Sprint(l.Seq)
+			if json.Unmarshal(l.Data, &d) != nil || d.Usage == nil || fc.Done[key] || !within(root, cwd) {
+				continue
+			}
+			if _, ok := firstNew[turn]; !ok {
+				firstNew[turn] = len(raws)
+			}
+			u := d.Usage
+			raws = append(raws, Raw{Key: key, TS: time.UnixMilli(l.Time), Agent: "dsh", Src: src, Model: d.Message.Source.Model,
+				Turn: fmt.Sprintf("%s#%d", path, turn), In: u.In, Out: u.Out, CR: u.CR, CW: u.CW})
+		}
+	}
+	if src == "" && cwd == "" {
+		return nil, false, sc.Err()
+	}
+	// a turn's edits follow the message that requested them: credit them to the turn
+	for t, i := range firstNew {
+		raws[i].Files = append(raws[i].Files, turnFiles[t]...)
 	}
 	return raws, true, sc.Err()
 }

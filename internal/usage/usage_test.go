@@ -238,3 +238,79 @@ input_tokens int, output_tokens int, cache_read_tokens int, cache_write_tokens i
 		t.Fatalf("%+v", r)
 	}
 }
+
+func TestSyncDSH(t *testing.T) {
+	s, env := setup(t)
+	root := s.Root
+	ev := func(typ string, seq int64, ms int64, data any) map[string]any {
+		return map[string]any{"type": typ, "seq": seq, "time": ms, "data": data}
+	}
+	usage := func(in, out, cr int64) map[string]any {
+		return map[string]any{"inputTokens": in, "outputTokens": out, "cacheReadTokens": cr, "totalTokens": in + out + cr}
+	}
+	msg := func(model string) map[string]any {
+		return map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": "secret words never read"}},
+			"source": map[string]any{"kind": "assistant", "provider": "deepseek", "model": model}}
+	}
+	t0 := int64(1796436600000) // 2026-12-05 10:10 +08:00, inside the wd2law session
+	var b strings.Builder
+	for _, l := range []any{
+		map[string]any{"type": "session", "version": 4, "id": "ds1", "createdAt": t0, "cwd": root},
+		ev("turn/start", 1, t0, map[string]any{"turn": 0}),
+		ev("assistant/message", 2, t0+1000, map[string]any{"message": msg("deepseek-flash"), "usage": usage(100, 20, 1000)}),
+		ev("tool/call", 3, t0+2000, map[string]any{"name": "edit", "arguments": `{"file_path":"server/c.go","old_string":"a"}`}),
+		ev("assistant/message", 4, t0+3000, map[string]any{"message": msg("deepseek-flash"), "usage": usage(50, 10, 2000)}),
+		ev("turn/start", 5, t0+4000, map[string]any{"turn": 1}),
+		ev("tool/call", 6, t0+5000, map[string]any{"name": "write", "arguments": `{"file_path":"` + filepath.Join(root, "docs/x.md") + `"}`}),
+		ev("assistant/message", 7, t0+6000, map[string]any{"message": msg("qwen-x"), "usage": usage(7, 3, 0)}),
+	} {
+		j, _ := json.Marshal(l)
+		b.Write(j)
+		b.WriteByte('\n')
+	}
+	zp := filepath.Join(env.Home, ".dsh", "sessions", "--x--", "ds1", "session.v4.jsonl.zstd")
+	os.MkdirAll(filepath.Dir(zp), 0o755)
+	zf, _ := os.Create(zp)
+	zw, _ := zstd.NewWriter(zf)
+	zw.Write([]byte(b.String()))
+	zw.Close()
+	zf.Close()
+	// another project's session is ignored
+	jl(t, filepath.Join(env.Home, ".dsh", "sessions", "--y--", "ds2", "session.v4.jsonl"),
+		map[string]any{"type": "session", "id": "ds2", "cwd": "/other"},
+		ev("assistant/message", 1, t0, map[string]any{"message": msg("m"), "usage": usage(9, 9, 9)}))
+
+	st, err := Sync(s, env)
+	if err != nil || st.Calls["dsh"] != 3 {
+		t.Fatalf("calls %v errors %v err %v", st.Calls, st.Errors, err)
+	}
+	recs, _ := Load(s)
+	rows := func(dim string) map[string]Row {
+		m := map[string]Row{}
+		for _, r := range Group(recs, dim, nil) {
+			m[r.Key] = r
+		}
+		return m
+	}
+	if tot := Group(recs, "", nil)[0]; tot.In != 157 || tot.Out != 33 || tot.CR != 3000 {
+		t.Fatalf("total %+v", tot)
+	}
+	// turn 0 edited server/c.go after its first message: both messages count for module api
+	if m := rows("module"); m["api"].Out != 30 || m["docs"].Out != 3 {
+		t.Fatalf("modules %+v", m)
+	}
+	if m := rows("model"); m["deepseek-flash"].Out != 30 || m["qwen-x"].Out != 3 {
+		t.Fatalf("models %+v", m)
+	}
+	if m := rows("task"); m["M1-T02"].Out != 33 {
+		t.Fatalf("task %+v", m)
+	}
+	for _, r := range recs {
+		if j, _ := json.Marshal(r); strings.Contains(string(j), "secret") {
+			t.Fatal("content leaked")
+		}
+	}
+	if st, _ := Sync(s, env); st.Records != 0 {
+		t.Fatalf("resync added %d", st.Records)
+	}
+}
