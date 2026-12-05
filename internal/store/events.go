@@ -27,6 +27,7 @@ func (s *Store) Emit(kind, id, from, to, note string) error {
 	if err != nil {
 		return err
 	}
+	b = Portable(s.Root, b)
 	path := s.Path("events", Now().Format("2006-01")+".jsonl")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

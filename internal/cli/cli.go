@@ -62,7 +62,7 @@ func (a Args) Bool(k string) bool {
 var boolFlags = map[string]bool{
 	"json": true, "all": true, "yes": true, "force": true, "detect": true, "code": true,
 	"push": true, "archived": true, "dry-run": true, "help": true, "h": true, "keep": true,
-	"open": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
+	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).

@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -219,6 +221,40 @@ func cmdDoctor(e *Env) error {
 			e.printf("  fixed: rules synced\n")
 		}
 	}
+	// shared records must not carry anyone's absolute paths
+	var abs []string
+	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(s.Dir, p)
+		if d.IsDir() {
+			if rel == "local" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(p, ".tmp") {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		if out := store.Portable(s.Root, b); !bytes.Equal(out, b) {
+			abs = append(abs, filepath.ToSlash(rel))
+			if fix {
+				_ = store.WriteFile(p, out)
+			}
+		}
+		return nil
+	})
+	for _, f := range abs {
+		report(".wd2law/%s contains absolute paths (use project-relative paths)", f)
+	}
+	if len(abs) > 0 && fix {
+		e.printf("  fixed: %d file(s) now use project-relative paths\n", len(abs))
+	}
 	gi, _ := os.ReadFile(s.Path(".gitignore"))
 	if !strings.Contains(string(gi), "local/") {
 		report(".wd2law/.gitignore does not ignore local/")
@@ -234,5 +270,5 @@ func doctorDone(e *Env, n int) error {
 		e.printf("✓ all good\n")
 		return nil
 	}
-	return fmt.Errorf("%d problem(s)%s", n, map[bool]string{true: "", false: "; `wd2law doctor --fix` repairs installs, rules and .gitignore"}[e.Args.Bool("fix")])
+	return fmt.Errorf("%d problem(s)%s", n, map[bool]string{true: "", false: "; `wd2law doctor --fix` repairs installs, rules, absolute paths and .gitignore"}[e.Args.Bool("fix")])
 }

@@ -99,7 +99,7 @@ func Append(s *store.Store, recs []Record) error {
 		w := bufio.NewWriter(f)
 		for _, r := range rs {
 			b, _ := json.Marshal(r)
-			w.Write(b)
+			w.Write(store.Portable(s.Root, b))
 			w.WriteByte('\n')
 		}
 		if err := w.Flush(); err != nil {

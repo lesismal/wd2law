@@ -35,6 +35,14 @@ One record per file and a monthly append-only log keep git merges between device
 
 To keep the state private, add `/.wd2law/` to the repo's `.gitignore`. `wd2law save` then writes the handoff but commits only the rules files, and the state stays on this device.
 
+## Paths
+
+Shared files are committed and read by every collaborator, so they never store one person's absolute paths. When wd2law writes a shared file:
+- paths inside the project become relative to the project root, and the root itself becomes `.`;
+- other paths under a home directory become `~/…`. This covers the current user's home and the `/Users/<name>`, `/home/<name>` and `C:\Users\<name>` forms from any machine.
+
+This applies to records, notes, handoffs, events and usage. `local/` keeps absolute paths because it is this device's own state. `wd2law doctor` reports older files that still contain absolute paths, and `--fix` rewrites them.
+
 ## Records
 
 Markdown files with YAML frontmatter. Every record carries the common fields:

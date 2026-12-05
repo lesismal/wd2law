@@ -250,6 +250,9 @@ func TestReportMath(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
+	if a := Parse([]string{"doctor", "--fix", "-C", "/x"}); !a.Bool("fix") || a.Str("dir") != "/x" {
+		t.Fatalf("--fix must not swallow -C: %+v", a)
+	}
 	a := Parse([]string{"add", "M1", "--due", "2026-01-02", "title", "--json", "--accept", "a", "--accept=b", "-m", "msg"})
 	if strings.Join(a.Pos, ",") != "add,M1,title" || a.Str("due") != "2026-01-02" || !a.Bool("json") || len(a.Raw("accept")) != 2 || a.Str("msg") != "msg" {
 		t.Fatalf("%+v", a)
@@ -370,5 +373,52 @@ func TestProjects(t *testing.T) {
 	h.fail("2026-12-01T10:06", "projects", "remove", "nope")
 	if dispWidth("ab中文") != 6 {
 		t.Fatal("display width")
+	}
+}
+
+func TestPortablePaths(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--type", "cli", "--agents", "claude")
+	h.run("2026-12-01T09:01", "ms", "add", "Core")
+	h.run("2026-12-01T09:02", "task", "add", "M0", "First")
+	h.run("2026-12-01T09:03", "session", "start", "M0-T01")
+	abs := filepath.Join(h.root, "internal", "a.go")
+	h.run("2026-12-01T10:00", "session", "checkpoint", "-m", "edited "+abs, "--next", "test "+h.root+"/cmd")
+	h.run("2026-12-01T10:01", "task", "set", "M0-T01", "--note", "see /Users/bob/work/x.go")
+	h.run("2026-12-01T10:02", "save", "-m", "handoff at "+abs, "--no-commit")
+	leak := func() []string {
+		var bad []string
+		filepath.WalkDir(filepath.Join(h.root, ".wd2law"), func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.Contains(p, string(filepath.Separator)+"local"+string(filepath.Separator)) {
+				return nil
+			}
+			b, _ := os.ReadFile(p)
+			if strings.Contains(string(b), h.root) || strings.Contains(string(b), "/Users/bob") {
+				bad = append(bad, p)
+			}
+			return nil
+		})
+		return bad
+	}
+	if bad := leak(); len(bad) != 0 {
+		t.Fatalf("absolute paths stored in %v", bad)
+	}
+	if ctx := h.run("2026-12-01T10:03", "context"); !strings.Contains(ctx, "edited internal/a.go") || !strings.Contains(ctx, "test cmd") {
+		t.Fatalf("context: %s", ctx)
+	}
+	// data written by an older version or by hand is reported and fixed by doctor
+	old := filepath.Join(h.root, ".wd2law", "decisions", "D999-x.md")
+	os.MkdirAll(filepath.Dir(old), 0o755)
+	os.WriteFile(old, []byte("---\nid: D999\ntitle: x\nstatus: accepted\n---\nsee "+abs+"\n"), 0o644)
+	if errs := h.fail("2026-12-01T10:04", "doctor"); !strings.Contains(errs, "problem") {
+		t.Fatalf("doctor: %s", errs)
+	}
+	var out, errb bytes.Buffer
+	Main([]string{"doctor", "--fix", "-C", h.root}, &out, &errb)
+	if !strings.Contains(out.String(), "decisions/D999-x.md contains absolute paths") || len(leak()) != 0 {
+		t.Fatalf("doctor --fix: %s %s %v", out.String(), errb.String(), leak())
+	}
+	if b, _ := os.ReadFile(old); !strings.Contains(string(b), "see internal/a.go") {
+		t.Fatalf("fixed file: %s", b)
 	}
 }
