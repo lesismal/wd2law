@@ -57,7 +57,15 @@
 | `refs` | 相关 id、提交、PR、URL |
 | `created_at`、`created_by`、`updated_at`、`updated_by` | 由 CLI 自动写入 |
 
-额外字段：里程碑 `order`；任务 `milestone`、`deps`、`actual_min`；session `intent`、`tasks`、`actor`、`device`、`branch`、`last`、`next`、`blockers`。
+额外字段：里程碑 `order`；任务 `milestone`、`deps`、`actual_min`、`commits`、`claim {by, actor, device, branch, session, at}`、`budget`（`500k`、`2M`、`$5`，只警告）；session `intent`、`tasks`、`actor`、`device`、`branch`、`last`、`next`、`blockers`、`start_commit`、`commits`。
+
+wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规则区块）：`verify`（`true` 时 `done` 先执行 `build`、`test` 并确认验收标准；新项目默认 true）、`verify_timeout`（默认 `10m`）、`claim_ttl`（默认 `24h`）、`commit_trailer`（`false` 关闭 `Wd2law-Task` trailer）。`lint: {ignore: [L04], stale_days: 7}` 调整 `wd2law doctor` 的记录检查。
+
+## 认领、提交与记录检查
+
+- `session start` 认领任务：写入任务文件和 `<git common dir>/wd2law/claims.json`，同一仓库的多个 worktree 在提交 `.wd2law/` 之前也能互相看到。其他 agent、设备或分支持有有效认领时，`session start` 会失败，加 `--steal` 才能接手。认领在以下情况结束：session 关闭；任务 done 或 dropped；session 超过 `claim_ttl` 没有活动。
+- 提交：`checkpoint`、`close` 把本 session 自己的提交关联到 session 及其任务。范围是 `start_commit..HEAD`，作者为 `git config user.email`，不含 merge 和只改 `.wd2law/` 的提交。同时满足以下条件的提交算作"不属于任何任务"：不在这些记录里；没有 `Wd2law-Task` trailer；不在任何 session 时间窗内（时间窗延续到 session 关闭后 1 小时）。`wd2law task adopt` 为这些提交补建已完成任务。
+- `wd2law doctor` 记录检查：L01 标题、L02 日期、L03 无证据完成、L04 缺验收标准、L05 决策缺节、L06 未归属提交、L07 长期无进展。规则 ID 固定不变，新规则使用新 ID。
 
 任务正文：先是 `## Acceptance` 列表，然后是带时间戳的备注 `- YYYY-MM-DD HH:MM <member>: text`。
 
@@ -74,11 +82,18 @@
 
 ## 人员与执行者
 
-`project.yaml` 的 `members`：`{id, name, kind: human|agent, role}`。人取自 git `user.name`；agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环境变量（Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Hermes、pi、DeepSeek Harness）。agent 的 id 为 `agent:<name>`，在报告中单独统计。
+`project.yaml` 的 `members`：`{id, name, kind: human|agent, role, key, aliases}`。人取自 git：
+- `key` 是 `user.email` 的短哈希，邮箱本身从不保存。匹配成员时先看 `key`，因此同一个人在每台机器上都是同一个成员。
+- 同一人用了不同的 `user.name`，会记入 `aliases`。同名但邮箱不同的两个人是两个成员（`alice`、`alice-2`）。
+- 按名字添加的成员（`--owner bob`）会在 Bob 第一次操作时获得他的 key。
+
+设备是主机名加上 `~/.wd2law/device.json` 中的随机机器 id，例如 `MacBook-Pro-3fa2`，这样两位协作者同名的机器不会混在一起。
+
+agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环境变量（Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Hermes、pi、DeepSeek Harness）。agent 名称会归一（`claude` → `claude-code`、`deepseek-harness` → `dsh` 等），同一个 agent 只算一个成员。agent 的 id 为 `agent:<name>`，在报告中单独统计。
 
 ## 事件
 
-`{ts, by, actor, device, branch, kind, id, from, to, note}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`save`、`report`。报告根据事件和 session 时长计算贡献。
+`{ts, by, actor, device, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`。报告根据事件和 session 时长计算贡献。
 
 ## Token 用量
 
@@ -104,5 +119,7 @@
 成本：可选的 `pricing: {<model prefix>: {in, out, cache_read, cache_write}}`，单位为每百万 token 的美元价格。wd2law 不内置默认价格。
 
 ## 时间
+
+时间戳是 RFC 3339 时刻。wd2law 推算出的所有日期都按项目时区计算，即 `project.yaml` 的 `timezone`。这包括今天、截止与延期、燃尽图、每日用量、按小时的用量和按月的日志文件。时区可以是 IANA 名称或偏移量，由 `init` 根据本机或 `--tz` 设置。因此不同时区的协作者看到的是同样的日期。没有 `timezone` 的项目使用 `created_at` 的偏移量，`wd2law doctor --fix` 会把它写入。
 
 `WD2LAW_NOW`（RFC 3339）可覆盖时钟 —— 用于测试、演示和补录过去的工作。

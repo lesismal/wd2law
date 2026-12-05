@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,8 +13,8 @@ import (
 )
 
 func init() {
-	reg("session", "start [<task>...] [-m intent] | checkpoint -m \"progress\" [--next a;b] [--blocker T] | resume <id> | pause | close [-m summary] | list [--archived] | show [<id>]", cmdSession)
-	reg("done", "[<task>] [-m summary] [--keep]   finish task, close + archive session, print cleanup list", cmdDone)
+	reg("session", "start [<task>...] [-m intent] [--steal] | checkpoint -m \"progress\" [--next a;b] [--blocker T] | resume <id> | pause | close [-m summary] | list [--archived] | show [<id>]", cmdSession)
+	reg("done", "[<task>] [-m summary] [--check 1,2|all] [--no-verify --reason T] [--keep]   verify, finish task, close + archive session, print cleanup list", cmdDone)
 	reg("save", "[-m note] [--code] [--push] [--no-commit]   write handoff.md and commit .wd2law/", cmdSave)
 	reg("clean", "[--days 14] [--dry-run]   archive stale sessions, prune local state", cmdClean)
 }
@@ -56,10 +57,21 @@ func cmdSession(e *Env) error {
 			return fmt.Errorf("%s %s", e.t("current session still open:", "当前 session 仍未结束："), cur+e.t(" (close it, or --force)", "（先 close，或加 --force）"))
 		}
 		var tasks []*store.Task
+		shared := loadSharedClaims(s)
+		var stolen []*store.Claim
 		for _, id := range e.Args.Pos[1:] {
 			t, err := s.Task(id)
 			if err != nil {
 				return err
+			}
+			if c := othersClaim(s, t, shared); c != nil {
+				if !a.Bool("steal") {
+					return fmt.Errorf("%s %s %s %s", t.ID, e.t("is claimed by", "已被认领："), claimDesc(c),
+						e.t("(pick another task, or --steal to take it over)", "（换一个任务，或加 --steal 接手）"))
+				}
+				cc := *c
+				cc.Task = t.ID
+				stolen = append(stolen, &cc)
 			}
 			tasks = append(tasks, t)
 		}
@@ -74,6 +86,7 @@ func cmdSession(e *Env) error {
 		x.Owner = s.MemberID()
 		s.AgentID()
 		x.StartedAt = x.CreatedAt
+		x.StartCommit = headShort(s.Root)
 		var warn []string
 		for _, t := range tasks {
 			x.Tasks = append(x.Tasks, t.ID)
@@ -101,6 +114,11 @@ func cmdSession(e *Env) error {
 			return err
 		}
 		s.SetCurrentSession(x.ID)
+		claimTasks(s, x, x.Tasks)
+		for _, c := range stolen {
+			_ = s.EmitMeta("task.claim", c.Task, c.By, s.MemberID(), "taken over from "+claimDesc(c), map[string]string{"from_session": c.Session, "session": x.ID})
+			e.printf("⚠ %s %s %s\n", c.Task, e.t("taken over from", "已从此处接手："), claimDesc(c))
+		}
 		_ = s.Emit("session.start", x.ID, "", store.SessOpen, strings.Join(x.Tasks, ","))
 		writeOverview(s)
 		e.printf("session %s · %s · %s\n", x.ID, strings.Join(x.Tasks, ","), intent)
@@ -131,12 +149,15 @@ func cmdSession(e *Env) error {
 			x.Blockers = splitNext(a.Raw("blocker"))
 		}
 		x.Status = store.SessOpen
+		syncSessionCommits(s, x)
+		claimTasks(s, x, x.Tasks) // keeps the claims fresh
 		x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "checkpoint", msg)
 		if err := s.SaveSession(x); err != nil {
 			return err
 		}
 		_ = s.Emit("session.checkpoint", x.ID, "", "", msg)
 		e.printf("checkpoint %s · %s\n", x.ID, oneLine(msg, 80))
+		budgetNotes(e, s, x.Tasks)
 	case "resume":
 		x, err := s.Session(e.pos(1))
 		if err != nil {
@@ -149,11 +170,23 @@ func cmdSession(e *Env) error {
 		x.Status = store.SessOpen
 		x.Device, x.Branch = s.Who.Device, s.Who.Branch
 		x.Actor = s.Who.Actor()
+		if x.StartCommit == "" {
+			x.StartCommit = headShort(s.Root)
+		}
 		x.Body = strings.TrimSpace(x.Body) + "\n" + logLine(s, "resume", "on "+s.Who.Device)
 		if err := s.SaveSession(x); err != nil {
 			return err
 		}
 		s.SetCurrentSession(x.ID)
+		shared := loadSharedClaims(s)
+		for _, id := range x.Tasks {
+			if t, err := s.Task(id); err == nil {
+				if c := othersClaim(s, t, shared); c != nil && c.Session != x.ID {
+					e.printf("⚠ %s %s %s\n", t.ID, e.t("is now claimed by", "现已被认领："), claimDesc(c))
+				}
+			}
+		}
+		claimTasks(s, x, x.Tasks)
 		_ = s.Emit("session.resume", x.ID, from, store.SessOpen, s.Who.Device)
 		e.printf("session %s resumed · %s\n", x.ID, x.Intent)
 		if x.Last != "" {
@@ -214,6 +247,9 @@ func cmdSession(e *Env) error {
 		}
 		e.printf("%s [%s] @%s %s %s %s · since %s\nintent: %s\ntasks: %s\n", x.ID, x.Status, x.Owner, x.Actor, x.Device, x.Branch,
 			short(x.StartedAt), x.Intent, strings.Join(x.Tasks, ","))
+		if len(x.Commits) > 0 {
+			e.printf("commits: %s\n", strings.Join(x.Commits, ","))
+		}
 		if x.Last != "" {
 			e.printf("last: %s\n", x.Last)
 		}
@@ -234,6 +270,7 @@ func cmdSession(e *Env) error {
 
 func closeSession(s *store.Store, x *store.Session, summary string, archive bool) error {
 	autoSync(s) // count usage while the session is still open
+	syncSessionCommits(s, x)
 	from := x.Status
 	x.Status = store.SessClosed
 	x.FinishedAt = store.NowStr()
@@ -248,6 +285,7 @@ func closeSession(s *store.Store, x *store.Session, summary string, archive bool
 	if err := s.SaveSession(x); err != nil {
 		return err
 	}
+	releaseClaims(s, x.ID, x.Tasks)
 	_ = s.Emit("session.close", x.ID, from, store.SessClosed, summary)
 	if s.CurrentSession() == x.ID {
 		s.SetCurrentSession("")
@@ -275,6 +313,12 @@ func cmdDone(e *Env) error {
 		return fmt.Errorf("%s", e.t("nothing to finish: give a task id or start a session", "没有可完成的对象：请指定任务或先开始 session"))
 	}
 	summary := a.Str("msg")
+	skip := a.Bool("no-verify")
+	reason := strings.TrimSpace(a.Str("reason"))
+	if skip && reason == "" {
+		return badUsage("--no-verify needs --reason \"why\"")
+	}
+	var open []*store.Task
 	for _, id := range ids {
 		t, err := s.Task(id)
 		if err != nil {
@@ -284,13 +328,84 @@ func cmdDone(e *Env) error {
 			e.printf("%s %s\n", t.ID, e.t("already done", "已是完成状态"))
 			continue
 		}
+		open = append(open, t)
+	}
+	gate := verifyOn(s) && !skip && len(open) > 0
+	if gate && len(open) > 1 && a.Has("check") && !strings.EqualFold(strings.Join(a.List("check"), ","), "all") {
+		return badUsage("several tasks: --check takes only \"all\"; finish them one by one to check single items")
+	}
+	meta := map[string]string{}
+	if gate {
+		r := runVerify(s)
+		for k, v := range r.meta() {
+			meta[k] = v
+		}
+		var openIDs []string
+		for _, t := range open {
+			openIDs = append(openIDs, t.ID)
+		}
+		if r.Failed != "" {
+			_ = s.EmitMeta("verify", strings.Join(openIDs, ","), "", "fail", r.Command, meta)
+			fmt.Fprintf(e.Err, "%s\n", r.Output)
+			return fmt.Errorf("verify failed: %s (`%s`); %s", r.Failed, r.Command,
+				e.t("tasks stay open: fix it, or `wd2law done --no-verify --reason \"...\"`", "任务保持未完成：修复后重试，或 `wd2law done --no-verify --reason \"...\"`"))
+		}
+		if len(r.Steps) > 0 {
+			e.printf("verify: %s (%s)\n", strings.Join(r.Steps, " · "), r.Duration.Round(100*time.Millisecond))
+		} else {
+			e.printf("verify: %s\n", e.t("no build/test conventions set", "未设置 build/test 约定"))
+		}
+	} else if skip {
+		meta["verify"], meta["verify_reason"] = "skipped", reason
+		e.printf("%s %s\n", e.t("verify skipped:", "已跳过验证："), reason)
+	}
+	for _, t := range open {
+		to := store.TaskDone
+		m := map[string]string{}
+		for k, v := range meta {
+			m[k] = v
+		}
+		if items := acceptItems(t); gate && len(items) > 0 {
+			got, err := parseCheck(a.List("check"), len(items))
+			if err != nil {
+				return err
+			}
+			var checked []string
+			var miss []int
+			for i := range items {
+				if got[i+1] {
+					checked = append(checked, strconv.Itoa(i+1))
+				} else {
+					miss = append(miss, i+1)
+				}
+			}
+			m["checked"] = strings.Join(checked, ",")
+			if len(miss) > 0 {
+				to = store.TaskReview
+				e.printf("%s %s:\n", t.ID, e.t("acceptance not confirmed (give --check N,... or all once met)", "验收标准未确认（满足后用 --check N,... 或 all）"))
+				for _, k := range miss {
+					e.printf("  %d. %s\n", k, items[k-1])
+				}
+			}
+		}
 		if summary != "" {
 			t.Body = strings.TrimSpace(t.Body) + fmt.Sprintf("\n\n- %s %s: %s", store.Now().Format("2006-01-02 15:04"), s.MemberID(), summary)
 		}
-		if err := setTaskStatus(s, t, store.TaskDone, summary); err != nil {
+		note := summary
+		if skip {
+			note = strings.TrimSpace(summary + " (verify skipped: " + reason + ")")
+		}
+		if len(m) == 0 {
+			m = nil
+		}
+		if err := setTaskStatusMeta(s, t, to, note, m); err != nil {
 			return err
 		}
-		e.printf("✓ %s %s · %s\n", t.ID, t.Title, t.Actual)
+		if to == store.TaskDone {
+			e.printf("✓ %s %s · %s\n", t.ID, t.Title, t.Actual)
+		} else {
+			e.printf("→ %s [%s] %s\n", t.ID, to, t.Title)
+		}
 	}
 	// close the session when all its tasks are finished
 	if x != nil {

@@ -6,6 +6,8 @@ import (
 	"math"
 	"strings"
 	"time"
+
+	"github.com/lesismal/wd2law/internal/store"
 )
 
 // Status colors shared by every chart.
@@ -158,7 +160,7 @@ func GanttSVG(d *Data, from, to int) string {
 		to = len(rows)
 	}
 	rows = rows[from:to]
-	today, _ := time.ParseInLocation("2006-01-02", d.Today, time.Local)
+	today, _ := time.ParseInLocation("2006-01-02", d.Today, store.Zone())
 	// date range across all tasks so pages share the same axis
 	var lo, hi time.Time
 	span := func(ts string) {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/lesismal/wd2law/content"
 	"github.com/lesismal/wd2law/internal/report"
@@ -19,7 +20,7 @@ import (
 var ProjectTypes = []string{"library", "service", "web-app", "cli", "monorepo", "docs", "generic"}
 
 func init() {
-	reg("init", "[--name N] [--type T] [--lang zh|en] [--desc D] [--stack a,b] [--agents claude,codex,...] [--conv key=val]... [--detect] [--json]", cmdInit)
+	reg("init", "[--name N] [--type T] [--lang zh|en] [--tz ZONE] [--desc D] [--stack a,b] [--agents claude,codex,...] [--conv key=val]... [--detect] [--json]", cmdInit)
 	reg("status", "[--all] [--json]   progress overview", cmdStatus)
 	reg("context", "[--json]   minimal context to start or resume work", cmdContext)
 	reg("rules", "sync   re-render the managed block in CLAUDE.md / AGENTS.md / GEMINI.md", cmdRules)
@@ -86,8 +87,26 @@ func cmdInit(e *Env) error {
 	if len(p.Agents) == 0 {
 		p.Agents = []string{"claude"}
 	}
+	// one time zone for the whole project, so every collaborator computes the same dates
+	if v := a.Str("tz"); v != "" {
+		if _, err := store.LoadZone(v, ""); err != nil {
+			return badUsage("--tz: %v", err)
+		}
+		p.Timezone = v
+	} else if p.Timezone == "" {
+		p.Timezone = store.ZoneName(store.RawNow())
+		if t, err := time.Parse(time.RFC3339, p.CreatedAt); err == nil && existing {
+			p.Timezone = store.ZoneName(t) // keep the dates an existing project already has
+		}
+	}
+	if loc, err := store.LoadZone(p.Timezone, p.CreatedAt); err == nil {
+		store.SetZone(loc)
+	}
 	if p.Conventions == nil {
 		p.Conventions = map[string]string{}
+	}
+	if !existing {
+		p.Conventions["verify"] = "true" // new projects gate `done` on build/test; existing ones opt in
 	}
 	for _, kv := range a.Raw("conv") {
 		k, v, ok := strings.Cut(kv, "=")
@@ -228,6 +247,9 @@ func rulesBlock(s *store.Store) string {
 	}
 	var conv []string
 	for _, k := range sortedKeys(s.Project.Conventions) {
+		if strings.HasPrefix(k, "verify") || k == "claim_ttl" || k == "commit_trailer" {
+			continue // wd2law's own switches, not instructions for the agent
+		}
 		conv = append(conv, fmt.Sprintf("%s `%s`", k, s.Project.Conventions[k]))
 	}
 	if len(conv) > 0 {
@@ -415,6 +437,22 @@ func cmdContext(e *Env) error {
 				printTaskBrief(e, tk)
 			}
 		}
+		if x.ID == cur {
+			budgetNotes(e, s, x.Tasks)
+		}
+	}
+	if x, err := s.Session(cur); err == nil {
+		shared := loadSharedClaims(s)
+		for _, id := range x.Tasks {
+			if t, err := s.Task(id); err == nil {
+				if c := activeClaim(s, t, shared); c != nil && c.Session != cur && !mineClaim(s, c) {
+					e.printf("⚠ %s %s %s\n", t.ID, e.t("was taken over by", "已被接手："), claimDesc(c))
+				}
+			}
+		}
+	}
+	for _, c := range elsewhere(s) {
+		e.printf("%s %s · %s\n", e.t("elsewhere:", "其他工作区："), c.Task, claimDesc(&c))
 	}
 	if cur == "" && len(d.Sessions) > 0 {
 		e.printf("%s\n", e.t("no current session on this device; resume one with `wd2law session resume <id>` or start a new one",
@@ -424,6 +462,10 @@ func cmdContext(e *Env) error {
 		if (r.Status == store.TaskDoing || r.Status == store.TaskReview || r.Status == store.TaskBlocked) && !shown[r.ID] {
 			e.printf("%s %s %s @%s\n", r.Status, r.ID, oneLine(r.Title, 60), r.Owner)
 		}
+	}
+	if cs := untrackedCommits(s); len(cs) > 0 {
+		e.printf("⚠ %d %s: %s\n", len(cs), e.t("commit(s) belong to no task (`wd2law task adopt --untracked --ms M \"title\"`)",
+			"个提交不属于任何任务（`wd2law task adopt --untracked --ms M \"标题\"`）"), oneLine(cs[0].Hash+" "+cs[0].Subject, 60))
 	}
 	if next != nil {
 		e.printf("next todo: %s %s", next.ID, oneLine(next.Title, 60))

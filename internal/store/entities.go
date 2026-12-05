@@ -265,10 +265,15 @@ func (s *Store) SaveDecision(d *Decision) error {
 	s.touch(&d.Meta)
 	files, _ := filepath.Glob(s.Path("decisions", d.ID+"-*.md"))
 	path := s.Path("decisions", d.ID+"-"+Slug(d.Title)+".md")
-	if len(files) > 0 {
-		path = files[0]
+	if err := writeDoc(path, d, d.Body); err != nil {
+		return err
 	}
-	return writeDoc(path, d, d.Body)
+	for _, f := range files { // a renamed decision moves to its new slug
+		if f != path {
+			_ = os.Remove(f)
+		}
+	}
+	return nil
 }
 
 // NextDecisionID returns D001, D002, ...

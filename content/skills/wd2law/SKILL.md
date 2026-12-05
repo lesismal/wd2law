@@ -6,18 +6,21 @@ description: Project management through the wd2law CLI — roadmap, milestones, 
 
 State lives in `.wd2law/` and changes only through the `wd2law` CLI. Never read or edit those files directly: the CLI prints exactly what you need, compactly. Reply to the user in the project's language (`wd2law context` shows the project).
 
-Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law session checkpoint -m "..." --next "a;b"` → `wd2law done -m "..."` (then do its cleanup list) → `wd2law save`.
+Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law session checkpoint -m "..." --next "a;b"` → `wd2law done -m "..." --check all` (runs build/test when enabled; then do its cleanup list) → `wd2law save`.
 
 | need | command |
 |---|---|
 | where are we / resume | `wd2law context`, `wd2law status` |
+| sessions | `wd2law session show [id]`, `session list`, `session pause`, `session resume ID`, `session close` |
 | milestones | `wd2law ms add "T" --due D --owner who`, `ms set M --status S`, `ms show M` |
-| tasks | `wd2law task add M "T" --due D --accept "..."`, `task set ID --status S --note "..."`, `task show ID`, `task next` |
+| tasks | `wd2law task add M "T" --due D --accept "..." [--budget 2M]`, `task set ID --status S --note "..."`, `task show ID`, `task next` |
+| work done outside a session | `wd2law task adopt <commit\|a..b\|--untracked> --ms M "T"` |
 | many at once | `wd2law plan import -` (outline on stdin) |
-| decisions | `wd2law decide "T" --context .. --decision .. --consequences ..` |
+| decisions | `wd2law decide "T" --context .. --decision .. --consequences ..`, `decide list` |
 | history | `wd2law log -n 20 [--id X]` |
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
 | report / slides | `wd2law report` (see the wd2law-report skill) |
+| installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `doctor` (✗ problems, ⚠ L01–L07 record quality) |
 
 Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).
 

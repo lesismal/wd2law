@@ -6,6 +6,8 @@
 
 - **纯文件，放在仓库里。** `.wd2law/` 以 Markdown/YAML/JSONL 保存里程碑、任务、session、决策和事件日志。提交它即可在另一台机器上继续；也可以 git-ignore 它，只留在本地。
 - **谁、何时、在哪。** 每条记录和事件都带有时间、人、agent、设备和分支。
+- **规则真正生效。** `wd2law done` 会先执行项目的 build 和测试，并确认已满足哪些验收标准，然后才标记完成。`wd2law doctor` 会指出格式正确但内容不合理的记录，例如标题写成状态词、没有 session 就完成的任务。可选的 Claude Code hooks 会在每次开始会话时带入上下文，并在 session 之外有改动时提醒。
+- **任务与代码关联。** session 记录期间的提交。session 之外的提交会在 `wd2law context` 中提示，可用 `wd2law task adopt` 补录。并行的 agent 会认领任务，认领在 git worktree 之间可见，两个 agent 不会领到同一个任务。任务和里程碑可以设置 token 预算。
 - **Token 统计。** `wd2law tokens` 读取本机上 Claude Code、Codex、DeepSeek Harness 和 Hermes 的日志（只读数量，从不读内容）。它按人、agent、模型、代码模块、里程碑、任务和天拆分用量，并可估算成本。
 - **节约 token。** 约 5 行工作流规则，2 个按需加载细节的 skill，以及简短的命令提示词。CLI 只输出 agent 需要的内容（`wd2law context`），所有数字和图表都由它自己计算。
 - **可直接用于演示的报告。** `wd2law report` 生成一份 16:9 的 HTML 幻灯片，包含以下页面：
@@ -27,7 +29,7 @@
 git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 ```
 
-该脚本用 Go 1.22+ 构建 CLI 并运行 `wd2law install`。这个命令会找出本机上的 agent，并为每个 agent 安装 skill 和命令。可用 `wd2law install --agent claude,codex` 显式指定 agent，或用 `--project` 只安装到单个仓库。`wd2law uninstall` 只删除 wd2law 写入的文件。
+该脚本用 Go 1.22+ 构建 CLI 并运行 `wd2law install`。这个命令会找出本机上的 agent，并为每个 agent 安装 skill 和命令。可用 `wd2law install --agent claude,codex` 显式指定 agent，或用 `--project` 只安装到单个仓库。`wd2law uninstall` 只删除 wd2law 写入的文件。hooks 需要显式开启：`wd2law install --agent claude --hooks` 安装 Claude Code hooks；在仓库内运行 `wd2law install --git-hooks` 会为提交追加 `Wd2law-Task` trailer，并把每个提交关联到当前 session。
 
 | agent | 命令 | skill |
 |---|---|---|
@@ -66,12 +68,15 @@ cd wd2law && git pull && sh install.sh
 | `/wd2law-roadmap`、`/wd2law-plan` | 先定里程碑，再拆出带验收标准的任务 |
 | `/wd2law-start`、`/wd2law-continue` | 开始或继续工作；continue 会先检查任务是否已经完成 |
 | `/wd2law-checkpoint` | 在暂停或切换前保存进度 |
+| `/wd2law-session`、`/wd2law-context` | 当前 session 的进度（或列出、暂停、恢复、关闭）；不启动任何工作的最小上下文 |
+| `/wd2law-task` | 查看、列出或更新任务；下一个可做的任务 |
 | `/wd2law-done` | 验证任务、标记完成、归档 session 并列出清理事项 |
 | `/wd2law-save` | 写交接并提交 `.wd2law/`（`--push` 用于共享） |
 | `/wd2law-status`、`/wd2law-report` | 进度视图，或报告幻灯片 |
 | `/wd2law-projects` | 本机注册的所有项目：进度、里程碑、会话、token、最近活动 |
 | `/wd2law-tokens` | 按人、agent、模型、模块、里程碑、任务或天统计 token 用量 |
-| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-rules` | 评审、ADR、日常维护 |
+| `/wd2law-log` | 事件历史：改了什么、谁、何时 |
+| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-rules`、`/wd2law-install` | 评审、ADR、日常维护、安装或移除 agent 文件 |
 
 CLI 也可以单独使用：
 
@@ -81,7 +86,10 @@ wd2law ms add "Core API" --due 2026-12-20 --owner alice
 wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
 wd2law session start M0-T01
 wd2law session checkpoint -m "handler + tests done" --next "wire auth;load test"
-wd2law done -m "orders shipped"
+wd2law done -m "orders shipped" --check all   # conventions.verify 开启时先跑 build/test
+wd2law task adopt --untracked --ms M0 "Hotfixes"   # 补录 session 之外的提交
+wd2law task set M0-T02 --budget 2M             # token 预算，用到 80% / 100% 时提醒
+wd2law doctor --strict                         # 记录质量警告也让 CI 失败
 wd2law save --push
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open

@@ -72,6 +72,9 @@ type TaskRow struct {
 	Overdue      bool     `json:"overdue"`
 	SlipDays     int      `json:"slip_days"`
 	Tokens       int64    `json:"tokens,omitempty"`
+	Commits      []string `json:"commits,omitempty"`
+	Budget       string   `json:"budget,omitempty"`     // token or cost limit
+	BudgetPct    float64  `json:"budget_pct,omitempty"` // usage as % of the budget
 }
 
 // Point is one burndown sample.
@@ -155,8 +158,8 @@ func dateOf(ts string) (time.Time, bool) {
 	if !ok {
 		return t, false
 	}
-	y, m, d := t.In(time.Local).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.Local), true
+	y, m, d := t.In(store.Zone()).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, store.Zone()), true
 }
 
 func days(a, b time.Time) int { return int(math.Round(b.Sub(a).Hours() / 24)) }
@@ -252,7 +255,7 @@ func Compute(s *store.Store, f Filter) (*Data, error) {
 		kept = append(kept, t)
 		row := TaskRow{ID: t.ID, Milestone: t.Milestone, Title: t.Title, Status: t.Status, Owner: t.Owner,
 			Assignees: t.Assignees, PlannedStart: t.PlannedStart, Due: t.Due, StartedAt: t.StartedAt,
-			FinishedAt: t.FinishedAt, Estimate: t.Estimate, Actual: t.Actual, Deps: t.Deps}
+			FinishedAt: t.FinishedAt, Estimate: t.Estimate, Actual: t.Actual, Deps: t.Deps, Commits: t.Commits, Budget: t.Budget}
 		row.Note = lastNote(t.Body)
 		if row.Actual == "" {
 			row.Actual = store.FmtMinutes(t.ActualMin)
@@ -330,12 +333,16 @@ func Compute(s *store.Store, f Filter) (*Data, error) {
 	}
 	d.Tokens = tokenStats(s, f)
 	if d.Tokens != nil {
-		per := map[string]int64{}
+		per := map[string]usage.Row{}
 		for _, r := range d.Tokens.ByTask {
-			per[r.Key] = r.Total
+			per[r.Key] = r
 		}
 		for i := range d.Tasks {
-			d.Tasks[i].Tokens = per[d.Tasks[i].ID]
+			r := per[d.Tasks[i].ID]
+			d.Tasks[i].Tokens = r.Total
+			if b, err := store.ParseBudget(d.Tasks[i].Budget); err == nil {
+				d.Tasks[i].BudgetPct, _ = b.Pct(r.Total, r.Cost, r.Priced)
+			}
 		}
 	}
 	n := len(events)
@@ -547,7 +554,7 @@ func tokenStats(s *store.Store, f Filter) *TokenStats {
 		if !ok {
 			continue
 		}
-		k := tt.In(time.Local).Format("2006-01-02")
+		k := tt.In(store.Zone()).Format("2006-01-02")
 		dd := days[k]
 		if dd == nil {
 			dd = &DayTokens{Date: k, ByAgent: map[string]int64{}}

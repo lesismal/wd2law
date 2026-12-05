@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/lesismal/wd2law/internal/store"
 	"github.com/lesismal/wd2law/internal/usage"
@@ -54,7 +55,7 @@ func cmdTokens(e *Env) error {
 			}
 			return strconv.ParseInt(v, 10, 64)
 		}
-		r := usage.Record{TS: store.Now().Truncate(3600 * 1e9).Format("2006-01-02T15:04:05Z07:00"), Manual: true, N: 1,
+		r := usage.Record{TS: hourOf(store.Now()).Format(time.RFC3339), Manual: true, N: 1,
 			Agent: a.Str("agent"), Model: a.Str("model"), Module: a.Str("module"), By: s.MemberID(), Device: s.Who.Device, Branch: s.Who.Branch}
 		if a.Has("member") {
 			r.By = s.ResolveMember(a.Str("member"))
@@ -128,7 +129,9 @@ func cmdTokens(e *Env) error {
 	if a.Bool("json") {
 		out := map[string]any{"total": total}
 		for _, d := range dims {
-			out[d] = usage.Group(recs, d, price)
+			rows := usage.Group(recs, d, price)
+			annotateBudgets(s, d, rows)
+			out[d] = rows
 		}
 		return e.jsonOut(out)
 	}
@@ -142,6 +145,7 @@ func cmdTokens(e *Env) error {
 		usage.Human(t.In), usage.Human(t.Out), usage.Human(t.CR), usage.Human(t.CW), t.N, e.t("calls", "次调用"), costStr(t))
 	for _, d := range dims {
 		rows := usage.Group(recs, d, price)
+		annotateBudgets(s, d, rows)
 		e.printf("%s:", dimLabel(e, d))
 		limit := 8
 		if d == "day" {
@@ -156,6 +160,9 @@ func cmdTokens(e *Env) error {
 				break
 			}
 			e.printf(" %s %s (%.0f%%)%s", r.Key, usage.Human(r.Total), float64(r.Total)*100/float64(t.Total), costStr(r))
+			if r.Budget != "" {
+				e.printf(" [%s %s %.0f%%]", e.t("budget", "预算"), r.Budget, r.BudgetPct)
+			}
 			if i < len(rows)-1 && i < limit-1 {
 				e.printf(",")
 			}
@@ -194,4 +201,10 @@ func sortedIntKeys(m map[string]int) []string {
 		}
 	}
 	return ks
+}
+
+// hourOf is the start of t's hour in the project zone.
+func hourOf(t time.Time) time.Time {
+	t = t.In(store.Zone())
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), 0, 0, 0, store.Zone())
 }

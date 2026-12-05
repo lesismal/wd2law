@@ -11,7 +11,13 @@ import (
 
 // Emit appends an event stamped with the current identity.
 func (s *Store) Emit(kind, id, from, to, note string) error {
+	return s.EmitMeta(kind, id, from, to, note, nil)
+}
+
+// EmitMeta appends an event with structured details (verify results, commits…).
+func (s *Store) EmitMeta(kind, id, from, to, note string, meta map[string]string) error {
 	e := Event{
+		Meta:   meta,
 		TS:     NowStr(),
 		By:     s.MemberID(),
 		Actor:  s.Who.Actor(),

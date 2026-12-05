@@ -139,7 +139,7 @@ func Attribute(s *store.Store, raws []Raw) []Record {
 	sessions, _ := s.Sessions(true)
 	var mine []*store.Session
 	for _, x := range sessions {
-		if x.Device == s.Who.Device {
+		if x.Device == s.Who.Device || (x.Device == s.Who.Host && s.Who.Host != "") {
 			mine = append(mine, x)
 		}
 	}
@@ -186,7 +186,8 @@ func Attribute(s *store.Store, raws []Raw) []Record {
 		if r.TS.IsZero() {
 			r.TS = now
 		}
-		t := r.TS.In(time.Local).Truncate(time.Hour)
+		lt := r.TS.In(store.Zone())
+		t := time.Date(lt.Year(), lt.Month(), lt.Day(), lt.Hour(), 0, 0, 0, store.Zone())
 		rec := Record{TS: t.Format(time.RFC3339), Agent: r.Agent, Src: r.Src, Model: r.Model, By: me,
 			Device: s.Who.Device, Branch: r.Branch}
 		if x := find(r.TS); x != nil {

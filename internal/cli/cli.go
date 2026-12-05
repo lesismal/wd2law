@@ -63,6 +63,7 @@ var boolFlags = map[string]bool{
 	"json": true, "all": true, "yes": true, "force": true, "detect": true, "code": true,
 	"push": true, "archived": true, "dry-run": true, "help": true, "h": true, "keep": true,
 	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
+	"strict": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).
@@ -122,7 +123,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "projects"}
+var order = []string{"init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "projects", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})
@@ -230,7 +231,7 @@ func short(ts string) string {
 	if len(ts) == 10 {
 		return t.Format("01-02")
 	}
-	return t.Format("01-02 15:04")
+	return t.In(store.Zone()).Format("01-02 15:04")
 }
 
 func oneLine(s string, n int) string {

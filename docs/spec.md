@@ -54,10 +54,19 @@ Markdown files with YAML frontmatter. Every record carries the common fields:
 | `planned_start`, `due` | plan, `YYYY-MM-DD` |
 | `started_at`, `finished_at` | actual, RFC 3339 with offset |
 | `estimate`, `actual` | e.g. `4h`, `1h30m` (actual is computed from sessions) |
+| `budget` | token or cost limit: `500k`, `2M`, `$5` (warnings only) |
 | `refs` | related ids, commits, PRs, URLs |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | stamped by the CLI |
 
-Extra fields: milestone `order`; task `milestone`, `deps`, `actual_min`; session `intent`, `tasks`, `actor`, `device`, `branch`, `last`, `next`, `blockers`.
+Extra fields: milestone `order`; task `milestone`, `deps`, `actual_min`, `commits`, `claim {by, actor, device, branch, session, at}`; session `intent`, `tasks`, `actor`, `device`, `branch`, `last`, `next`, `blockers`, `start_commit`, `commits`.
+
+Conventions wd2law itself reads (`project.yaml` `conventions`; not copied into the rules block): `verify` (`true` makes `done` run `build` then `test` and confirm acceptance criteria; new projects default to true), `verify_timeout` (default `10m`), `claim_ttl` (default `24h`), `commit_trailer` (`false` turns off the `Wd2law-Task` trailer). `lint: {ignore: [L04], stale_days: 7}` tunes `wd2law doctor`'s record checks.
+
+## Claims, commits and record checks
+
+- `session start` claims its tasks. The claim is written to the task and to `<git common dir>/wd2law/claims.json`, so the repository's worktrees see each other before `.wd2law/` is committed. A live claim held from another agent, device or branch makes `session start` fail unless `--steal` is given. A claim ends when the session closes, when the task is done or dropped, or after `claim_ttl` without session activity.
+- Commits: `checkpoint` and `close` link the session's own commits (`start_commit..HEAD`, author = `git config user.email`, no merges, not only `.wd2law/` changes) to the session and its tasks. A commit counts as untracked when it is in none of those lists, has no `Wd2law-Task` trailer, and falls outside every session window (a window runs until 1 hour after the session closes). `wd2law task adopt` turns such commits into a finished task.
+- `wd2law doctor` record checks: L01 title, L02 dates, L03 done without evidence, L04 no acceptance criteria, L05 decision sections, L06 untracked commits, L07 stale. Rule ids are stable, and new rules get new ids.
 
 Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <member>: text`.
 
@@ -74,11 +83,18 @@ Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; de
 
 ## People and actors
 
-`project.yaml` `members`: `{id, name, kind: human|agent, role}`. The human is the git `user.name`; the agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi, DeepSeek Harness). Agents get ids `agent:<name>` and are counted separately in reports.
+`project.yaml` `members`: `{id, name, kind: human|agent, role, key, aliases}`. The human comes from git:
+- `key` is a short hash of `user.email`; the email itself is never stored. A person is matched by `key` first, so they are one member on every machine.
+- A different `user.name` from the same person is kept in `aliases`. Two people who share a name but not an email become separate members (`alice`, `alice-2`).
+- A member added by name (`--owner bob`) takes Bob's key the first time Bob acts.
+
+The device is the host name plus a random machine id from `~/.wd2law/device.json`, e.g. `MacBook-Pro-3fa2`. This keeps two collaborators' identically named machines apart.
+
+The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi, DeepSeek Harness). Agent names are normalized (`claude` → `claude-code`, `deepseek-harness` → `dsh`, …), so one agent is one member. Agents get ids `agent:<name>` and are counted separately in reports.
 
 ## Events
 
-`{ts, by, actor, device, branch, kind, id, from, to, note}` — `by` is the human member, `actor` is `human` or `agent:<name>`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `save`, `report`. Reports derive contributions from events and session durations.
+`{ts, by, actor, device, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`. Reports derive contributions from events and session durations.
 
 ## Token usage
 
@@ -104,5 +120,7 @@ Attribution:
 Cost: optional `pricing: {<model prefix>: {in, out, cache_read, cache_write}}` in USD per million tokens. wd2law ships no default prices.
 
 ## Time
+
+Timestamps are RFC 3339 instants. Every date wd2law derives — today, due and overdue, burndown, daily usage, hourly usage buckets and the monthly log files — is computed in the project's time zone, `project.yaml` `timezone`. That zone is an IANA name or an offset, and `init` sets it from the machine or from `--tz`. So collaborators in different zones see the same days. A project without `timezone` uses its `created_at` offset, and `wd2law doctor --fix` writes it in.
 
 `WD2LAW_NOW` (RFC 3339) overrides the clock — for tests, demos and back-filling past work.

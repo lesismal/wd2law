@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lesismal/wd2law/internal/report"
 	"github.com/lesismal/wd2law/internal/store"
@@ -56,6 +58,17 @@ func (h *harness) fail(at string, args ...string) string {
 	return errb.String()
 }
 
+func (h *harness) git(args ...string) string {
+	h.t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = h.root
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		h.t.Fatalf("git %v: %s", args, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
 func (h *harness) store() *store.Store {
 	s, err := store.Open(h.root, store.Identity{Name: "Alice", Device: "test"})
 	if err != nil {
@@ -75,7 +88,7 @@ const outline = `# Foundations | due 2026-12-03 | owner alice
 
 func TestLifecycle(t *testing.T) {
 	h := newHarness(t)
-	out := h.run("2026-12-01T09:00", "init", "--lang", "en", "--type", "library", "--agents", "claude,codex", "--conv", "test=go test ./...")
+	out := h.run("2026-12-01T09:00", "init", "--lang", "en", "--type", "library", "--agents", "claude,codex", "--conv", "test=go test ./...", "--conv", "verify=false")
 	if !strings.Contains(out, "CLAUDE.md, AGENTS.md") {
 		t.Fatalf("init output: %s", out)
 	}
@@ -210,9 +223,60 @@ func TestLifecycle(t *testing.T) {
 	if !strings.Contains(string(md), "```mermaid") || !strings.Contains(string(md), "| M1-T02 |") {
 		t.Fatalf("markdown report:\n%s", md)
 	}
-	if out := h.run("2026-12-13T09:00", "doctor"); !strings.Contains(out, "all good") {
+	if out := h.run("2026-12-13T09:00", "doctor"); !strings.Contains(out, "✓ no problems") || !strings.Contains(out, "L03") {
 		t.Fatalf("doctor: %s", out)
 	}
+	h.fail("2026-12-13T09:00", "doctor", "--strict")
+}
+
+func TestLint(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en")
+	// decide refuses non-titles; set --title renames the record and its file
+	for _, bad := range []string{"accepted", "D003", "x", "M1-T02"} {
+		if msg := h.fail("2026-12-01T09:00", "decide", bad); !strings.Contains(msg, "title") {
+			t.Fatalf("decide %q: %s", bad, msg)
+		}
+	}
+	h.run("2026-12-01T09:00", "decide", "Use bbolt", "--context", "c", "--decision", "d")
+	h.run("2026-12-01T09:00", "decide", "set", "D001", "--title", "Use SQLite")
+	files, _ := filepath.Glob(filepath.Join(h.root, ".wd2law", "decisions", "D001-*.md"))
+	if len(files) != 1 || !strings.HasSuffix(files[0], "D001-use-sqlite.md") {
+		t.Fatalf("decision files: %v", files)
+	}
+	h.run("2026-12-01T09:00", "ms", "add", "Core", "--due", "2026-12-01")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Spec", "--start", "2026-12-05", "--due", "2026-12-03")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Build", "--accept", "builds")
+	h.run("2026-12-01T09:00", "task", "set", "M0-T02", "--status", "done")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Stale", "--accept", "x")
+	h.run("2026-12-01T09:00", "task", "set", "M0-T03", "--status", "doing")
+
+	var res struct {
+		Problems []string  `json:"problems"`
+		Lint     []Finding `json:"lint"`
+	}
+	if err := json.Unmarshal([]byte(h.run("2026-12-20T09:00", "doctor", "--json")), &res); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, f := range res.Lint {
+		got[f.ID+" "+f.Target] = true
+	}
+	for _, want := range []string{"L02 M0", "L02 M0-T01", "L04 M0-T01", "L03 M0-T02", "L05 D001", "L07 M0-T03"} {
+		if !got[want] {
+			t.Errorf("missing %s in %+v", want, res.Lint)
+		}
+	}
+	if got["L04 M0-T02"] {
+		t.Error("L04 should skip finished tasks")
+	}
+	// lint.ignore turns rules off
+	s := h.store()
+	s.Project.Lint = &store.LintConfig{Ignore: []string{"L02", "L03", "L04", "L05", "L07"}}
+	if err := s.SaveProject(); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-20T09:00", "doctor", "--strict")
 }
 
 func TestReportMath(t *testing.T) {
@@ -420,5 +484,320 @@ func TestPortablePaths(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(old); !strings.Contains(string(b), "see internal/a.go") {
 		t.Fatalf("fixed file: %s", b)
+	}
+}
+
+func TestProjectTimezone(t *testing.T) {
+	defer store.SetZone(time.Local)
+	h := newHarness(t)
+	h.fail("2026-12-01T09:00", "init", "--tz", "Mars/Base")
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--tz", "Asia/Shanghai", "--agents", "claude")
+	if p := h.store().Project; p.Timezone != "Asia/Shanghai" {
+		t.Fatalf("timezone %q", p.Timezone)
+	}
+	h.run("2026-12-01T09:01", "ms", "add", "Core")
+	h.run("2026-12-01T09:02", "task", "add", "M0", "Ship", "--due", "2026-12-02")
+	// 2026-12-02 20:00 in Los Angeles is already Dec 3 in Shanghai: overdue for everyone
+	at := func(ts string, args ...string) string {
+		t.Setenv("WD2LAW_NOW", ts)
+		var out, errb bytes.Buffer
+		if Main(append(args, "-C", h.root), &out, &errb) != 0 {
+			t.Fatalf("%v: %s", args, errb.String())
+		}
+		return out.String()
+	}
+	la := at("2026-12-02T20:00:00-08:00", "status")
+	sh := at("2026-12-03T12:00:00+08:00", "status")
+	if !strings.Contains(la, "⚠+1d") || !strings.Contains(sh, "⚠+1d") {
+		t.Fatalf("LA:\n%s\nShanghai:\n%s", la, sh)
+	}
+	at("2026-12-02T20:00:00-08:00", "task", "set", "M0-T01", "--status", "doing")
+	tk, _ := h.store().Task("M0-T01")
+	if !strings.HasSuffix(tk.StartedAt, "+08:00") || !strings.HasPrefix(tk.StartedAt, "2026-12-03T12:00") {
+		t.Fatalf("stamped %s", tk.StartedAt)
+	}
+}
+
+func TestDoneVerify(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "build=true", "--conv", "test=echo boom; false")
+	if b, _ := os.ReadFile(filepath.Join(h.root, "CLAUDE.md")); strings.Contains(string(b), "verify") {
+		t.Fatal("verify switch leaked into the rules block")
+	}
+	h.run("2026-12-01T09:00", "ms", "add", "Core")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Spec", "--accept", "written", "--accept", "reviewed")
+	h.run("2026-12-01T09:00", "session", "start", "M0-T01")
+
+	// a failing test keeps the task open and exits non-zero
+	if msg := h.fail("2026-12-01T10:00", "done"); !strings.Contains(msg, "boom") || !strings.Contains(msg, "verify failed: test") {
+		t.Fatalf("done with failing test: %s", msg)
+	}
+	if tk, _ := h.store().Task("M0-T01"); tk.Status != store.TaskDoing {
+		t.Fatalf("status after failed verify: %s", tk.Status)
+	}
+	// --no-verify needs a reason
+	h.fail("2026-12-01T10:00", "done", "--no-verify")
+
+	s := h.store()
+	s.Project.Conventions["test"] = "true"
+	if err := s.SaveProject(); err != nil {
+		t.Fatal(err)
+	}
+	// unchecked criteria → review, session stays open
+	out := h.run("2026-12-01T10:05", "done", "--check", "1")
+	if !strings.Contains(out, "verify: build ok · test ok") || !strings.Contains(out, "2. reviewed") || !strings.Contains(out, "[review]") {
+		t.Fatalf("done --check 1: %s", out)
+	}
+	h.fail("2026-12-01T10:05", "done", "--check", "3")
+	out = h.run("2026-12-01T10:10", "done", "--check", "all", "-m", "ok")
+	if !strings.Contains(out, "✓ M0-T01") || !strings.Contains(out, "closed") {
+		t.Fatalf("done --check all: %s", out)
+	}
+	var evs []store.Event
+	if err := json.Unmarshal([]byte(h.run("2026-12-01T10:10", "log", "--kind", "task.status", "--json")), &evs); err != nil {
+		t.Fatal(err)
+	}
+	last := evs[len(evs)-1]
+	if last.To != store.TaskDone || last.Meta["checked"] != "1,2" || last.Meta["verify"] != "build ok,test ok" {
+		t.Fatalf("done event: %+v", last)
+	}
+
+	// skipping is recorded with its reason
+	h.run("2026-12-01T11:00", "task", "add", "M0", "Docs")
+	h.run("2026-12-01T11:00", "session", "start", "M0-T02")
+	if out := h.run("2026-12-01T11:30", "done", "--no-verify", "--reason", "docs only"); !strings.Contains(out, "verify skipped: docs only") {
+		t.Fatalf("done --no-verify: %s", out)
+	}
+	if out := h.run("2026-12-01T11:30", "log", "--id", "M0-T02", "--kind", "task.status"); !strings.Contains(out, "verify skipped: docs only") {
+		t.Fatalf("log: %s", out)
+	}
+}
+
+func TestHooks(t *testing.T) {
+	h := newHarness(t)
+	hook := func(at, event, input string) string {
+		stdin = strings.NewReader(input)
+		defer func() { stdin = os.Stdin }()
+		return h.run(at, "hook", event)
+	}
+	// outside a project: silent, exit 0
+	if out := hook("2026-12-01T09:00", "session-start", "{}"); out != "" {
+		t.Fatalf("outside project: %q", out)
+	}
+	h.run("2026-12-01T09:00", "init", "--lang", "en")
+	h.run("2026-12-01T09:00", "ms", "add", "Core")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Spec")
+	if err := os.WriteFile(filepath.Join(h.root, ".gitignore"), []byte(".home/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.git("add", "-A")
+	h.git("commit", "-qm", "init")
+	out := hook("2026-12-01T09:00", "session-start", `{"source":"startup"}`)
+	if !strings.Contains(out, "next todo: M0-T01 Spec") || !strings.Contains(out, "no open session") {
+		t.Fatalf("session-start: %s", out)
+	}
+	// stop: nothing changed → silent; changes without a session → one block, then quiet
+	if out := hook("2026-12-01T09:05", "stop", `{}`); out != "" {
+		t.Fatalf("stop clean: %q", out)
+	}
+	if err := os.WriteFile(filepath.Join(h.root, "a.go"), []byte("package a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out = hook("2026-12-01T09:06", "stop", `{"stop_hook_active":false}`)
+	var res map[string]string
+	if err := json.Unmarshal([]byte(out), &res); err != nil || res["decision"] != "block" || !strings.Contains(res["reason"], "1 changed file") {
+		t.Fatalf("stop with changes: %q", out)
+	}
+	if out := hook("2026-12-01T09:07", "stop", `{}`); out != "" {
+		t.Fatalf("stop repeated: %q", out)
+	}
+	if out := hook("2026-12-01T09:07", "stop", `{"stop_hook_active":true}`); out != "" {
+		t.Fatalf("stop active: %q", out)
+	}
+	// inside a session: stop stays quiet, compaction is logged, start shows the session
+	h.run("2026-12-01T09:10", "session", "start", "M0-T01")
+	h.run("2026-12-01T09:20", "session", "checkpoint", "-m", "draft written", "--next", "review")
+	if err := os.WriteFile(filepath.Join(h.root, "b.go"), []byte("package a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := hook("2026-12-01T09:21", "stop", `{}`); out != "" {
+		t.Fatalf("stop in session: %q", out)
+	}
+	hook("2026-12-01T09:22", "pre-compact", `{}`)
+	if out := h.run("2026-12-01T09:22", "session", "show", "--all"); !strings.Contains(out, "compact") {
+		t.Fatalf("compaction not logged: %s", out)
+	}
+	out = hook("2026-12-01T09:23", "session-start", `{"source":"compact"}`)
+	if !strings.Contains(out, "compacted") || !strings.Contains(out, "last: draft written") || !strings.Contains(out, "next: review") || len([]rune(out)) > hookMax {
+		t.Fatalf("session-start after compact: %s", out)
+	}
+}
+
+func TestCommits(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	if err := os.WriteFile(filepath.Join(h.root, ".gitignore"), []byte(".home/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	commit := func(at, file, msg string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(h.root, file), []byte(msg+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		h.git("add", "-A")
+		cmd := exec.Command("git", "commit", "-qm", msg)
+		cmd.Dir = h.root
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+at+":00+08:00", "GIT_COMMITTER_DATE="+at+":00+08:00")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("commit: %s", out)
+		}
+	}
+	commit("2026-12-01T09:01", "base.txt", "base")
+	h.run("2026-12-01T09:02", "ms", "add", "Core")
+	h.run("2026-12-01T09:02", "task", "add", "M0", "Storage")
+
+	// work outside any session shows up as untracked
+	commit("2026-12-01T09:30", "x.go", "quick fix")
+	if out := h.run("2026-12-01T09:31", "context"); !strings.Contains(out, "commit(s) belong to no task") || !strings.Contains(out, "quick fix") {
+		t.Fatalf("context: %s", out)
+	}
+	out := h.run("2026-12-01T09:32", "task", "adopt", "--untracked", "--ms", "M0", "Quick fixes")
+	if !strings.Contains(out, "M0-T02 Quick fixes · 2 commit(s) adopted") {
+		t.Fatalf("adopt: %s", out)
+	}
+	adopted, _ := h.store().Task("M0-T02")
+	if adopted.Status != store.TaskDone || len(adopted.Commits) != 2 || !strings.HasPrefix(adopted.StartedAt, "2026-12-01T09:01") {
+		t.Fatalf("adopted task: %+v", adopted)
+	}
+	if out := h.run("2026-12-01T09:33", "context"); strings.Contains(out, "belong to no task") {
+		t.Fatalf("still untracked after adopt: %s", out)
+	}
+
+	// commits in a session are linked to it and its task; save commits are not work
+	h.run("2026-12-01T10:00", "session", "start", "M0-T01")
+	commit("2026-12-01T10:10", "store.go", "storage: add bbolt")
+	h.run("2026-12-01T10:15", "save", "-m", "wip")
+	h.run("2026-12-01T10:20", "session", "checkpoint", "-m", "bbolt in")
+	tk, _ := h.store().Task("M0-T01")
+	if len(tk.Commits) != 1 {
+		t.Fatalf("task commits: %v", tk.Commits)
+	}
+	if out := h.run("2026-12-01T10:21", "task", "show", "M0-T01"); !strings.Contains(out, "commits (1):") || !strings.Contains(out, "storage: add bbolt") {
+		t.Fatalf("task show: %s", out)
+	}
+
+	// git hooks: trailer names the task, post-commit links without a checkpoint
+	h.run("2026-12-01T10:30", "install", "--git-hooks")
+	hooks := filepath.Join(h.root, ".git", "hooks")
+	if b, _ := os.ReadFile(filepath.Join(hooks, "post-commit")); !strings.Contains(string(b), gitHookMarker) {
+		t.Fatalf("post-commit hook: %s", b)
+	}
+	msg := filepath.Join(h.root, ".git", "COMMIT_EDITMSG")
+	if err := os.WriteFile(msg, []byte("storage: compaction\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-01T10:31", "hook", "prepare-commit-msg", msg, "message")
+	if b, _ := os.ReadFile(msg); !strings.Contains(string(b), "Wd2law-Task: M0-T01") {
+		t.Fatalf("trailer: %s", b)
+	}
+	commit("2026-12-01T10:40", "compact.go", "storage: compaction")
+	h.run("2026-12-01T10:41", "hook", "post-commit")
+	if tk, _ := h.store().Task("M0-T01"); len(tk.Commits) != 2 {
+		t.Fatalf("post-commit: %v", tk.Commits)
+	}
+	h.run("2026-12-01T10:50", "uninstall", "--git-hooks")
+	if _, err := os.Stat(filepath.Join(hooks, "post-commit")); err == nil {
+		t.Fatal("post-commit hook not removed")
+	}
+}
+
+func (h *harness) runIn(dir, at string, args ...string) (string, error) {
+	h.t.Helper()
+	h.t.Setenv("WD2LAW_NOW", at+":00+08:00")
+	var out, errb bytes.Buffer
+	if code := Main(append(args, "-C", dir), &out, &errb); code != 0 {
+		return out.String(), fmt.Errorf("%s", errb.String())
+	}
+	return out.String(), nil
+}
+
+func TestClaims(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	if err := os.WriteFile(filepath.Join(h.root, ".gitignore"), []byte(".home/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-01T09:00", "ms", "add", "Core")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Storage")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "API")
+	h.git("add", "-A")
+	h.git("commit", "-qm", "plan")
+
+	h.run("2026-12-01T09:10", "session", "start", "M0-T01")
+	tk, _ := h.store().Task("M0-T01")
+	if tk.Claim == nil || tk.Claim.Actor != "human" {
+		t.Fatalf("claim: %+v", tk.Claim)
+	}
+
+	// another worktree has not seen the claim in .wd2law yet, but shares the git common dir
+	wt := filepath.Join(t.TempDir(), "wt")
+	h.git("worktree", "add", "-q", "-b", "wt", wt)
+	out, err := h.runIn(wt, "2026-12-01T09:20", "task", "next", "--all", "--agent", "codex")
+	if err != nil || !strings.Contains(out, "M0-T02 API") || !strings.Contains(out, "M0-T01 [todo] Storage · claimed by alice (human)") {
+		t.Fatalf("next in worktree: %s %v", out, err)
+	}
+	if out, err := h.runIn(wt, "2026-12-01T09:20", "context", "--agent", "codex"); err != nil || !strings.Contains(out, "elsewhere: M0-T01 · alice (human)") {
+		t.Fatalf("context in worktree: %s %v", out, err)
+	}
+	if _, err := h.runIn(wt, "2026-12-01T09:21", "session", "start", "M0-T01", "--agent", "codex"); err == nil || !strings.Contains(err.Error(), "is claimed by alice") {
+		t.Fatalf("start claimed: %v", err)
+	}
+	if out, err := h.runIn(wt, "2026-12-01T09:22", "session", "start", "M0-T01", "--steal", "--agent", "codex"); err != nil || !strings.Contains(out, "taken over from alice") {
+		t.Fatalf("steal: %s %v", out, err)
+	}
+	if out := h.run("2026-12-01T09:23", "context"); !strings.Contains(out, "M0-T01 was taken over by alice (agent:codex)") {
+		t.Fatalf("context after steal: %s", out)
+	}
+
+	// finishing releases the claim; a stale claim expires after claim_ttl
+	if _, err := h.runIn(wt, "2026-12-01T09:30", "session", "close", "--agent", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	if out := h.run("2026-12-01T09:31", "task", "next", "--all"); strings.Contains(out, "claimed by") {
+		t.Fatalf("claim not released: %s", out)
+	}
+	h.run("2026-12-01T09:40", "session", "close")
+	h.run("2026-12-01T10:00", "session", "start", "M0-T02")
+	if _, err := h.runIn(wt, "2026-12-01T10:05", "session", "start", "M0-T02", "--agent", "codex"); err == nil {
+		t.Fatal("fresh claim not enforced")
+	}
+	if _, err := h.runIn(wt, "2026-12-02T11:00", "session", "start", "M0-T02", "--agent", "codex"); err != nil {
+		t.Fatalf("stale claim should expire: %v", err)
+	}
+}
+
+func TestBudget(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	h.run("2026-12-01T09:00", "ms", "add", "Core", "--budget", "1M")
+	h.fail("2026-12-01T09:00", "task", "add", "M0", "Bad", "--budget", "lots")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Storage", "--budget", "10k")
+	h.run("2026-12-01T09:00", "session", "start", "M0-T01")
+	h.run("2026-12-01T09:10", "tokens", "add", "--in", "6000", "--out", "2500")
+	out := h.run("2026-12-01T09:20", "session", "checkpoint", "-m", "half way")
+	if !strings.Contains(out, "⚠ budget M0-T01: 8.5K / 10k (85%)") || !strings.Contains(out, "budget M0: 8.5K / 1M (1%)") {
+		t.Fatalf("checkpoint: %s", out)
+	}
+	h.run("2026-12-01T09:30", "tokens", "add", "--in", "3000")
+	if out := h.run("2026-12-01T09:31", "context"); !strings.Contains(out, "over budget: budget M0-T01: 11.5K / 10k (115%)") {
+		t.Fatalf("context: %s", out)
+	}
+	if out := h.run("2026-12-01T09:31", "tokens", "--by", "task,ms", "--no-sync"); !strings.Contains(out, "M0-T01 11.5K (100%) [budget 10k 115%]") {
+		t.Fatalf("tokens: %s", out)
+	}
+	h.run("2026-12-01T09:32", "report", "--format", "md")
+	md, _ := os.ReadFile(filepath.Join(h.root, ".wd2law", "reports", "2026-12-01", "report.md"))
+	if !strings.Contains(string(md), "over token budget 115% (10k)") {
+		t.Fatalf("report risks:\n%s", md)
 	}
 }

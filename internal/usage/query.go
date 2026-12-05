@@ -23,6 +23,9 @@ type Row struct {
 	N      int64   `json:"calls"`
 	Cost   float64 `json:"cost,omitempty"`
 	Priced bool    `json:"priced,omitempty"`
+	// Budget and BudgetPct are set for tasks and milestones that have a budget.
+	Budget    string  `json:"budget,omitempty"`
+	BudgetPct float64 `json:"budget_pct,omitempty"`
 }
 
 // Filter narrows records.
@@ -148,7 +151,7 @@ func Group(recs []Record, dim string, pricing map[string]store.Price) []Row {
 
 func day(ts string) string {
 	if t, ok := store.ParseTime(ts); ok {
-		return t.In(time.Local).Format("2006-01-02")
+		return t.In(store.Zone()).Format("2006-01-02")
 	}
 	return ts
 }

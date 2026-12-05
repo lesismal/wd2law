@@ -1,8 +1,14 @@
 package store
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -11,8 +17,10 @@ import (
 // Identity says who is acting, as what, and where.
 type Identity struct {
 	Name   string // human name (git user.name)
+	Key    string // hash of git user.email, "" when unset
 	Agent  string // agent name, "" when a human acts directly
-	Device string
+	Device string // host name plus this machine's id, unique among collaborators
+	Host   string // bare host name (older records used it as the device)
 	Branch string
 }
 
@@ -26,7 +34,11 @@ func (w Identity) Actor() string {
 
 // Now returns the current time. WD2LAW_NOW (RFC 3339) overrides it, for
 // tests, demos and back-filling past work.
-var Now = func() time.Time {
+// It is expressed in the project time zone.
+var Now = func() time.Time { return RawNow().In(zone) }
+
+// RawNow is the current time in the zone it was given in (the machine's, or WD2LAW_NOW's).
+func RawNow() time.Time {
 	if v := os.Getenv("WD2LAW_NOW"); v != "" {
 		if t, err := time.Parse(time.RFC3339, v); err == nil {
 			return t
@@ -35,7 +47,7 @@ var Now = func() time.Time {
 	return time.Now()
 }
 
-// NowStr is the current time in RFC 3339 with the local offset.
+// NowStr is the current time in RFC 3339 with the project's offset.
 func NowStr() string { return Now().Format(time.RFC3339) }
 
 // Today is YYYY-MM-DD.
@@ -49,7 +61,7 @@ func ParseTime(s string) (time.Time, bool) {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t, true
 	}
-	if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
+	if t, err := time.ParseInLocation("2006-01-02", s, zone); err == nil {
 		return t, true
 	}
 	return time.Time{}, false
@@ -59,6 +71,7 @@ func ParseTime(s string) (time.Time, bool) {
 func DetectIdentity(dir, agentFlag string) Identity {
 	w := Identity{
 		Name:   gitOut(dir, "config", "user.name"),
+		Key:    EmailKey(gitOut(dir, "config", "user.email")),
 		Agent:  DetectAgent(agentFlag),
 		Branch: gitOut(dir, "rev-parse", "--abbrev-ref", "HEAD"),
 	}
@@ -69,11 +82,61 @@ func DetectIdentity(dir, agentFlag string) Identity {
 		w.Name = "unknown"
 	}
 	h, _ := os.Hostname()
-	w.Device = strings.TrimSuffix(strings.SplitN(h, ".", 2)[0], ".local")
+	w.Host = strings.TrimSuffix(strings.SplitN(h, ".", 2)[0], ".local")
+	if w.Host == "" {
+		w.Host = "device"
+	}
+	w.Device = w.Host + "-" + machineID()
 	if w.Branch == "HEAD" {
 		w.Branch = ""
 	}
 	return w
+}
+
+// EmailKey is a short, stable hash of an email address, "" for none.
+func EmailKey(email string) string {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(email))
+	return hex.EncodeToString(sum[:6])
+}
+
+// machineID is a random id kept in ~/.wd2law/device.json, so two machines with
+// the same host name (e.g. "MacBook-Pro") stay separate devices.
+func machineID() string {
+	path := filepath.Join(Home(), "device.json")
+	var d struct {
+		ID string `json:"id"`
+	}
+	if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &d) == nil && d.ID != "" {
+		return d.ID
+	}
+	var r [2]byte
+	_, _ = rand.Read(r[:])
+	d.ID = hex.EncodeToString(r[:])
+	b, _ := json.Marshal(d)
+	_ = WriteFile(path, b)
+	return d.ID
+}
+
+// agentAliases maps names agents go by to one canonical name, so the same
+// agent is counted once whoever runs it.
+var agentAliases = map[string]string{
+	"claude": "claude-code", "claudecode": "claude-code",
+	"gemini-cli": "gemini", "open-code": "opencode", "cursor-agent": "cursor",
+	"pi-coding-agent": "pi", "hermes-agent": "hermes",
+	"deepseek": "dsh", "deepseek-harness": "dsh", "dsh-desktop": "dsh", "deepseek-harness-desktop": "dsh",
+}
+
+// CanonicalAgent normalizes an agent name.
+func CanonicalAgent(name string) string {
+	n := strings.ToLower(strings.TrimSpace(name))
+	if c, ok := agentAliases[n]; ok {
+		return c
+	}
+	return n
 }
 
 // DetectAgent resolves the agent name from a flag or the environment.
@@ -82,14 +145,14 @@ func DetectAgent(flag string) string {
 		if flag == "human" || flag == "none" {
 			return ""
 		}
-		return flag
+		return CanonicalAgent(flag)
 	}
 	if v := os.Getenv("WD2LAW_AGENT"); v != "" {
 		return DetectAgent(v)
 	}
 	if v := os.Getenv("AI_AGENT"); v != "" {
 		// e.g. "claude-code_2-1-335_agent" -> "claude-code"
-		return strings.SplitN(v, "_", 2)[0]
+		return CanonicalAgent(strings.SplitN(v, "_", 2)[0])
 	}
 	envs := []struct{ key, name string }{
 		{"CLAUDECODE", "claude-code"},
@@ -139,7 +202,7 @@ func Slug(s string) string {
 
 // MemberID returns (and registers if new) the member id for the current human.
 func (s *Store) MemberID() string {
-	return s.ensureMember(s.Who.Name, "human")
+	return s.ensureHuman(s.Who.Name, s.Who.Key)
 }
 
 // AgentID returns (and registers if new) the member id for the current agent, or "".
@@ -150,17 +213,82 @@ func (s *Store) AgentID() string {
 	return s.ensureMember(s.Who.Agent, "agent")
 }
 
+// named reports whether m goes by name (its id, name or an alias).
+func (m Member) named(name string) bool {
+	if m.ID == name || strings.EqualFold(m.Name, name) {
+		return true
+	}
+	for _, a := range m.Aliases {
+		if strings.EqualFold(a, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// ensureHuman finds the acting human by email key first, so one person is one
+// member on every machine and two people sharing a name stay apart.
+func (s *Store) ensureHuman(name, key string) string {
+	ms := s.Project.Members
+	if key != "" {
+		for i := range ms {
+			if ms[i].Kind == "human" && ms[i].Key == key {
+				if !ms[i].named(name) {
+					ms[i].Aliases = append(ms[i].Aliases, name)
+					_ = s.SaveProject()
+				}
+				return ms[i].ID
+			}
+		}
+	}
+	for i := range ms {
+		if ms[i].Kind != "human" || !ms[i].named(name) {
+			continue
+		}
+		switch {
+		case key == "" || ms[i].Key == key:
+			return ms[i].ID
+		case ms[i].Key == "":
+			ms[i].Key = key // first use from a machine with an email: claim it
+			_ = s.SaveProject()
+			return ms[i].ID
+		}
+		// same name, different person: fall through to a new member
+	}
+	return s.addMember(name, "human", key)
+}
+
 func (s *Store) ensureMember(name, kind string) string {
+	if kind == "agent" {
+		name = CanonicalAgent(name)
+	}
 	for _, m := range s.Project.Members {
-		if m.Kind == kind && (strings.EqualFold(m.Name, name) || m.ID == name) {
+		if m.Kind == kind && m.named(name) {
 			return m.ID
 		}
 	}
-	id := Slug(name)
+	return s.addMember(name, kind, "")
+}
+
+func (s *Store) addMember(name, kind, key string) string {
+	base := Slug(name)
 	if kind == "agent" {
-		id = "agent:" + id
+		base = "agent:" + base
 	}
-	s.Project.Members = append(s.Project.Members, Member{ID: id, Name: name, Kind: kind})
+	id := base
+	for n := 2; ; n++ {
+		taken := false
+		for _, m := range s.Project.Members {
+			if m.ID == id {
+				taken = true
+			}
+		}
+		if !taken {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", base, n)
+	}
+	s.Project.Members = append(s.Project.Members, Member{ID: id, Name: name, Kind: kind, Key: key})
 	_ = s.SaveProject()
 	return id
 }

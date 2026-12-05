@@ -6,6 +6,8 @@
 
 - **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine, or git-ignore it to keep it local.
 - **Who, when, where.** Every record and event carries times, the human, the agent, the device and the branch.
+- **Rules that hold.** `wd2law done` runs the project's build and tests and asks which acceptance criteria are met before it marks a task done. `wd2law doctor` flags records that parse but make no sense, such as a status word as a title or a task done with no session. Optional Claude Code hooks bring the context into each new session and catch work done outside a session.
+- **Work and code stay linked.** Sessions record the commits made in them. Commits made outside any session show up in `wd2law context`, and `wd2law task adopt` records them. Parallel agents claim tasks, and a claim is visible across git worktrees, so two agents do not pick the same task. Tasks and milestones can carry token budgets.
 - **Token accounting.** `wd2law tokens` reads Claude Code, Codex, DeepSeek Harness and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
 - **Cheap on tokens.** About 5 lines of workflow rules, 2 skills that load details only when needed, and short command prompts. The CLI prints only what the agent needs (`wd2law context`), and it computes all numbers and charts itself.
 - **Slide-ready reports.** `wd2law report` writes a 16:9 HTML deck with these slides:
@@ -27,7 +29,7 @@
 git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 ```
 
-The script builds the CLI with Go 1.22+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. `wd2law uninstall` removes only the files wd2law wrote.
+The script builds the CLI with Go 1.22+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. `wd2law uninstall` removes only the files wd2law wrote. Hooks are opt-in: `wd2law install --agent claude --hooks` adds Claude Code hooks, and `wd2law install --git-hooks` (run inside a repo) adds a `Wd2law-Task` commit trailer and links each commit to the open session.
 
 | agent | commands | skills |
 |---|---|---|
@@ -66,12 +68,15 @@ In your agent, inside a repo:
 | `/wd2law-roadmap`, `/wd2law-plan` | milestones, then tasks with acceptance criteria |
 | `/wd2law-start`, `/wd2law-continue` | start or resume work; continue checks first whether the task is already done |
 | `/wd2law-checkpoint` | saves progress before a pause or a switch |
+| `/wd2law-session`, `/wd2law-context` | the current session's progress (or list, pause, resume, close); the minimal context without starting anything |
+| `/wd2law-task` | show, list or update tasks; the next ready task |
 | `/wd2law-done` | verifies the task, marks it done, archives the session and lists cleanup |
 | `/wd2law-save` | writes a handoff and commits `.wd2law/` (`--push` to share) |
 | `/wd2law-status`, `/wd2law-report` | progress view, or a report deck |
 | `/wd2law-projects` | every project registered on this device: progress, milestone, sessions, tokens, last activity |
 | `/wd2law-tokens` | token usage by person, agent, model, module, milestone, task or day |
-| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-rules` | review, ADRs, upkeep |
+| `/wd2law-log` | event history: what changed, who, when |
+| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-rules`, `/wd2law-install` | review, ADRs, upkeep, installing or removing agent files |
 
 The CLI works on its own too:
 
@@ -81,7 +86,10 @@ wd2law ms add "Core API" --due 2026-12-20 --owner alice
 wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
 wd2law session start M0-T01
 wd2law session checkpoint -m "handler + tests done" --next "wire auth;load test"
-wd2law done -m "orders shipped"
+wd2law done -m "orders shipped" --check all   # runs build/test when conventions.verify is on
+wd2law task adopt --untracked --ms M0 "Hotfixes"   # record commits made outside any session
+wd2law task set M0-T02 --budget 2M             # warn at 80% / 100% of a token budget
+wd2law doctor --strict                         # record-quality checks fail CI too
 wd2law save --push
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open

@@ -324,7 +324,8 @@ func HTML(d *Data) string {
 		if r.Status == "done" || r.Status == "dropped" {
 			continue
 		}
-		if r.Status != "blocked" && !r.Overdue && len(r.WaitingOn) == 0 {
+		over := r.BudgetPct >= 100
+		if r.Status != "blocked" && !r.Overdue && len(r.WaitingOn) == 0 && !over {
 			continue
 		}
 		c := "--blocked"
@@ -338,6 +339,12 @@ func HTML(d *Data) string {
 		}
 		if len(r.WaitingOn) > 0 {
 			why = append(why, l["waiting"]+" "+strings.Join(r.WaitingOn, ", "))
+		}
+		if over {
+			if c == "--blocked" && r.Status != "blocked" && len(r.WaitingOn) == 0 {
+				c = "--late"
+			}
+			why = append(why, fmt.Sprintf("%s %.0f%% (%s)", l["over_budget"], r.BudgetPct, r.Budget))
 		}
 		if o := owners(r); o != "" {
 			why = append(why, "@"+o)

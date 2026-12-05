@@ -19,7 +19,7 @@ var labels = map[string]Labels{
 		"planned": "planned", "active": "active", "people": "Contributors", "sessions": "Open sessions",
 		"id": "ID", "title": "Title", "status": "Status", "owner": "Owner", "due": "Due", "start": "Start",
 		"finish": "Finished", "slip": "Slip (days)", "est": "Est.", "actual": "Actual", "waiting": "Waiting on",
-		"generated": "Generated", "by": "by", "risks": "Risks & blockers", "overview": "Overview",
+		"generated": "Generated", "by": "by", "risks": "Risks & blockers", "over_budget": "over token budget", "overview": "Overview",
 		"timeline": "Milestone flow", "gantt": "Schedule: plan vs actual", "burn": "Burndown",
 		"summary": "Summary & next steps", "period_done": "done in period", "complete": "complete",
 		"remaining": "remaining", "ideal": "ideal", "today": "today", "human": "People", "agent": "Agents",
@@ -33,7 +33,7 @@ var labels = map[string]Labels{
 		"planned": "计划中", "active": "进行中", "people": "成员贡献", "sessions": "进行中的 session",
 		"id": "编号", "title": "名称", "status": "状态", "owner": "负责人", "due": "截止", "start": "开始",
 		"finish": "完成", "slip": "偏差(天)", "est": "预估", "actual": "实际", "waiting": "等待",
-		"generated": "生成于", "by": "生成人", "risks": "风险与阻塞", "overview": "总览",
+		"generated": "生成于", "by": "生成人", "risks": "风险与阻塞", "over_budget": "超出 token 预算", "overview": "总览",
 		"timeline": "里程碑流程", "gantt": "排期：计划 vs 实际", "burn": "燃尽图",
 		"summary": "结论与下一步", "period_done": "本期完成", "complete": "完成率",
 		"remaining": "剩余", "ideal": "理想", "today": "今天", "human": "人员", "agent": "Agent",
@@ -150,7 +150,8 @@ func Markdown(w io.Writer, d *Data) {
 	fmt.Fprintf(w, "## %s\n\n", l["risks"])
 	risky := false
 	for _, r := range d.Tasks {
-		if r.Status == "blocked" || r.Overdue || (len(r.WaitingOn) > 0 && r.Status != "done") {
+		over := r.BudgetPct >= 100 && r.Status != "done" && r.Status != "dropped"
+		if r.Status == "blocked" || r.Overdue || (len(r.WaitingOn) > 0 && r.Status != "done") || over {
 			risky = true
 			fmt.Fprintf(w, "- **%s** %s — %s", r.ID, esc(r.Title), l.S(r.Status))
 			if r.Overdue {
@@ -158,6 +159,9 @@ func Markdown(w io.Writer, d *Data) {
 			}
 			if len(r.WaitingOn) > 0 {
 				fmt.Fprintf(w, ", %s %s", l["waiting"], strings.Join(r.WaitingOn, ", "))
+			}
+			if over {
+				fmt.Fprintf(w, ", %s %.0f%% (%s)", l["over_budget"], r.BudgetPct, r.Budget)
 			}
 			fmt.Fprintln(w)
 		}
@@ -242,11 +246,11 @@ func MermaidGantt(d *Data) string {
 func CSV(w io.Writer, d *Data) error {
 	cw := csv.NewWriter(w)
 	_ = cw.Write([]string{"id", "milestone", "title", "status", "owner", "assignees", "planned_start", "due",
-		"started_at", "finished_at", "estimate", "actual", "slip_days", "overdue", "deps", "waiting_on", "tokens"})
+		"started_at", "finished_at", "estimate", "actual", "slip_days", "overdue", "deps", "waiting_on", "tokens", "commits"})
 	for _, r := range d.Tasks {
 		_ = cw.Write([]string{r.ID, r.Milestone, r.Title, r.Status, r.Owner, strings.Join(r.Assignees, ";"),
 			r.PlannedStart, r.Due, r.StartedAt, r.FinishedAt, r.Estimate, r.Actual, fmt.Sprint(r.SlipDays),
-			fmt.Sprint(r.Overdue), strings.Join(r.Deps, ";"), strings.Join(r.WaitingOn, ";"), fmt.Sprint(r.Tokens)})
+			fmt.Sprint(r.Overdue), strings.Join(r.Deps, ";"), strings.Join(r.WaitingOn, ";"), fmt.Sprint(r.Tokens), strings.Join(r.Commits, ";")})
 	}
 	cw.Flush()
 	return cw.Error()

@@ -40,26 +40,40 @@ type Member struct {
 	Name string `yaml:"name" json:"name"`
 	Kind string `yaml:"kind" json:"kind"` // human | agent
 	Role string `yaml:"role,omitempty" json:"role,omitempty"`
+	// Key identifies a human across machines: a short hash of the git email
+	// (the email itself is never stored). Aliases are other names they used.
+	Key     string   `yaml:"key,omitempty" json:"key,omitempty"`
+	Aliases []string `yaml:"aliases,omitempty" json:"aliases,omitempty"`
 }
 
 // Project is .wd2law/project.yaml.
 type Project struct {
-	SchemaVersion int               `yaml:"schema_version" json:"schema_version"`
-	Name          string            `yaml:"name" json:"name"`
-	Type          string            `yaml:"type" json:"type"`
-	Language      string            `yaml:"language" json:"language"`
-	Description   string            `yaml:"description,omitempty" json:"description,omitempty"`
-	Stack         []string          `yaml:"stack,omitempty" json:"stack,omitempty"`
-	Agents        []string          `yaml:"agents,omitempty" json:"agents,omitempty"`
-	Conventions   map[string]string `yaml:"conventions,omitempty" json:"conventions,omitempty"`
-	Brand         map[string]string `yaml:"brand,omitempty" json:"brand,omitempty"`
+	SchemaVersion int    `yaml:"schema_version" json:"schema_version"`
+	Name          string `yaml:"name" json:"name"`
+	Type          string `yaml:"type" json:"type"`
+	Language      string `yaml:"language" json:"language"`
+	// Timezone is the zone all dates are computed in (IANA name or offset), the same for every collaborator.
+	Timezone    string            `yaml:"timezone,omitempty" json:"timezone,omitempty"`
+	Description string            `yaml:"description,omitempty" json:"description,omitempty"`
+	Stack       []string          `yaml:"stack,omitempty" json:"stack,omitempty"`
+	Agents      []string          `yaml:"agents,omitempty" json:"agents,omitempty"`
+	Conventions map[string]string `yaml:"conventions,omitempty" json:"conventions,omitempty"`
+	Brand       map[string]string `yaml:"brand,omitempty" json:"brand,omitempty"`
 	// Modules maps a module name to path globs ("internal/api/**"); unmatched files use their folder.
 	Modules map[string][]string `yaml:"modules,omitempty" json:"modules,omitempty"`
 	// Pricing maps a model-name prefix to USD per million tokens, for cost estimates.
-	Pricing   map[string]Price `yaml:"pricing,omitempty" json:"pricing,omitempty"`
-	Members   []Member         `yaml:"members" json:"members"`
-	CreatedAt string           `yaml:"created_at" json:"created_at"`
-	CreatedBy string           `yaml:"created_by" json:"created_by"`
+	Pricing map[string]Price `yaml:"pricing,omitempty" json:"pricing,omitempty"`
+	// Lint tunes `wd2law doctor`'s record-quality checks.
+	Lint      *LintConfig `yaml:"lint,omitempty" json:"lint,omitempty"`
+	Members   []Member    `yaml:"members" json:"members"`
+	CreatedAt string      `yaml:"created_at" json:"created_at"`
+	CreatedBy string      `yaml:"created_by" json:"created_by"`
+}
+
+// LintConfig tunes record-quality checks.
+type LintConfig struct {
+	Ignore    []string `yaml:"ignore,omitempty" json:"ignore,omitempty"`         // rule ids to skip, e.g. L04
+	StaleDays int      `yaml:"stale_days,omitempty" json:"stale_days,omitempty"` // L07 threshold, default 7
 }
 
 // Price is USD per million tokens.
@@ -84,6 +98,7 @@ type Meta struct {
 	FinishedAt   string   `yaml:"finished_at,omitempty" json:"finished_at,omitempty"`
 	Estimate     string   `yaml:"estimate,omitempty" json:"estimate,omitempty"`
 	Actual       string   `yaml:"actual,omitempty" json:"actual,omitempty"`
+	Budget       string   `yaml:"budget,omitempty" json:"budget,omitempty"` // token or cost limit: 500k, 2M, $5
 	Refs         []string `yaml:"refs,omitempty" json:"refs,omitempty"`
 	CreatedAt    string   `yaml:"created_at" json:"created_at"`
 	CreatedBy    string   `yaml:"created_by" json:"created_by"`
@@ -104,7 +119,22 @@ type Task struct {
 	Milestone string   `yaml:"milestone" json:"milestone"`
 	Deps      []string `yaml:"deps,omitempty" json:"deps,omitempty"`
 	ActualMin int      `yaml:"actual_min,omitempty" json:"actual_min,omitempty"`
-	Body      string   `yaml:"-" json:"-"`
+	// Claim says which session is working on the task, so parallel agents do not collide.
+	Claim *Claim `yaml:"claim,omitempty" json:"claim,omitempty"`
+	// Commits are short hashes of commits made for this task (sessions, adopt).
+	Commits []string `yaml:"commits,omitempty" json:"commits,omitempty"`
+	Body    string   `yaml:"-" json:"-"`
+}
+
+// Claim is a session's hold on a task.
+type Claim struct {
+	Task    string `yaml:"-" json:"task,omitempty"`
+	By      string `yaml:"by" json:"by"`
+	Actor   string `yaml:"actor" json:"actor"`
+	Device  string `yaml:"device" json:"device"`
+	Branch  string `yaml:"branch,omitempty" json:"branch,omitempty"`
+	Session string `yaml:"session" json:"session"`
+	At      string `yaml:"at" json:"at"`
 }
 
 // Session is sessions/{active,archive/YYYY-MM}/<ID>.md.
@@ -118,8 +148,11 @@ type Session struct {
 	Last     string   `yaml:"last,omitempty" json:"last,omitempty"`
 	Next     []string `yaml:"next,omitempty" json:"next,omitempty"`
 	Blockers []string `yaml:"blockers,omitempty" json:"blockers,omitempty"`
-	Body     string   `yaml:"-" json:"-"`
-	Archived bool     `yaml:"-" json:"archived"`
+	// StartCommit is HEAD when the session started; Commits are work commits made in it.
+	StartCommit string   `yaml:"start_commit,omitempty" json:"start_commit,omitempty"`
+	Commits     []string `yaml:"commits,omitempty" json:"commits,omitempty"`
+	Body        string   `yaml:"-" json:"-"`
+	Archived    bool     `yaml:"-" json:"archived"`
 }
 
 // Decision is decisions/<ID>-<slug>.md (an ADR).
@@ -140,4 +173,6 @@ type Event struct {
 	From   string `json:"from,omitempty"`
 	To     string `json:"to,omitempty"`
 	Note   string `json:"note,omitempty"`
+	// Meta holds structured details: verify results, checked criteria, commits.
+	Meta map[string]string `json:"meta,omitempty"`
 }

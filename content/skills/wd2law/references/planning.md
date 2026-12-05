@@ -17,4 +17,4 @@
 - Event log | deps M1-T01 | assignee bob,carol
 ```
 
-`#` heading = milestone (`M<n>` optional; an existing id appends to it). `-` line = task; indented `-` lines = acceptance criteria. Attributes after `|`: due, start, owner, assignee, reviewer, est, deps, status. `[x]` marks done. Re-running is safe for lines that carry ids.
+`#` heading = milestone (`M<n>` optional; an existing id appends to it). `-` line = task; indented `-` lines = acceptance criteria. Attributes after `|`: due, start, owner, assignee, reviewer, est, budget, deps, status. `[x]` marks done. Re-running is safe for lines that carry ids.

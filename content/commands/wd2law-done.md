@@ -2,8 +2,8 @@
 description: Finish the current task — verify, mark done, clean up, archive the session
 argument-hint: "[task-id] [summary]"
 ---
-1. Verify the acceptance criteria (`wd2law task show <id>`) and run the project's tests. If anything fails, stop and report; do not mark done.
-2. Run `wd2law done [<task-id>] -m "<one-line summary>"`.
+1. Check each acceptance criterion (`wd2law task show <id>`) against the work. Note the numbers of those met.
+2. Run `wd2law done [<task-id>] -m "<one-line summary>" --check <met numbers, or all>`. When the project sets `conventions.verify`, it runs the build and tests first. If they fail, it exits non-zero and the task stays open: fix and retry, and do not mark it done some other way. Criteria not checked send the task to review. Use `--no-verify --reason "<why>"` only when verification truly does not apply (for example docs-only work); the reason is recorded.
 3. Do every cleanup item it prints that applies (commit work, merge/delete branches, remove worktrees, stashes and temp files). Ask before deleting anything the user might want.
 4. Run `wd2law save -m "<summary>"`; mention `--push` if other devices should continue.
 $ARGUMENTS

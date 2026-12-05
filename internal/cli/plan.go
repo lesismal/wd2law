@@ -12,10 +12,10 @@ import (
 )
 
 func init() {
-	reg("ms", "add \"<title>\" [--due D] [--start D] [--owner who] [--desc T] | set <M> [--status S] [--title T] [--due D] [--start D] [--owner who] | show <M>", cmdMs)
-	reg("task", "add <M> \"<title>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--deps M1-T01] [--accept \"...\"]... | set <ID> [--status S] [same flags] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next", cmdTask)
+	reg("ms", "add \"<title>\" [--due D] [--start D] [--owner who] [--budget 2M|$5] [--desc T] | set <M> [--status S] [--title T] [--due D] [--start D] [--owner who] [--budget B] | show <M>", cmdMs)
+	reg("task", "add <M> \"<title>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--budget 2M|$5] [--deps M1-T01] [--accept \"...\"]... | set <ID> [--status S] [same flags] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next [--all] | adopt <commit|a..b|--untracked> --ms M \"<title>\"", cmdTask)
 	reg("plan", "import <file|->   bulk-create milestones and tasks from a Markdown outline (see the wd2law skill)", cmdPlan)
-	reg("decide", "\"<title>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> --status S [--by D] | list", cmdDecide)
+	reg("decide", "\"<title>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list", cmdDecide)
 	reg("log", "[-n 20] [--since D] [--id X] [--kind K] [--json]   event history", cmdLog)
 }
 
@@ -60,6 +60,12 @@ func applyMeta(e *Env, s *store.Store, m *store.Meta) error {
 	}
 	if a.Has("est") {
 		m.Estimate = a.Str("est")
+	}
+	if a.Has("budget") {
+		if _, err := store.ParseBudget(a.Str("budget")); err != nil {
+			return badUsage("--budget: %v", err)
+		}
+		m.Budget = a.Str("budget")
 	}
 	if a.Has("refs") {
 		m.Refs = a.List("refs")
@@ -165,6 +171,11 @@ func setMsStatus(s *store.Store, m *store.Milestone, to, note string) {
 
 // setTaskStatus changes a task's status and keeps its milestone in step.
 func setTaskStatus(s *store.Store, t *store.Task, to, note string) error {
+	return setTaskStatusMeta(s, t, to, note, nil)
+}
+
+// setTaskStatusMeta is setTaskStatus with structured event details.
+func setTaskStatusMeta(s *store.Store, t *store.Task, to, note string, meta map[string]string) error {
 	from := t.Status
 	if from == to {
 		return nil
@@ -185,6 +196,7 @@ func setTaskStatus(s *store.Store, t *store.Task, to, note string) error {
 		}
 		t.FinishedAt = ""
 	case store.TaskDone:
+		t.Claim = nil
 		if t.StartedAt == "" {
 			t.StartedAt = now
 		}
@@ -196,10 +208,16 @@ func setTaskStatus(s *store.Store, t *store.Task, to, note string) error {
 	default:
 		t.FinishedAt = ""
 	}
+	if to == store.TaskDropped {
+		t.Claim = nil
+	}
 	if err := s.SaveTask(t); err != nil {
 		return err
 	}
-	_ = s.Emit("task.status", t.ID, from, to, note)
+	if to == store.TaskDone || to == store.TaskDropped {
+		releaseClaims(s, "", []string{t.ID})
+	}
+	_ = s.EmitMeta("task.status", t.ID, from, to, note, meta)
 
 	return reconcileMs(s, t.Milestone, to)
 }
@@ -331,12 +349,16 @@ func cmdTask(e *Env) error {
 		if len(t.Deps) > 0 {
 			e.printf("deps %s\n", strings.Join(t.Deps, ","))
 		}
+		if t.Budget != "" {
+			budgetNotes(e, s, []string{t.ID})
+		}
 		if t.StartedAt != "" || t.FinishedAt != "" {
 			e.printf("started %s · finished %s\n", short(t.StartedAt), short(t.FinishedAt))
 		}
 		if t.Body != "" {
 			e.printf("%s\n", t.Body)
 		}
+		printCommits(e, s.Root, t.Commits)
 	case "list", "":
 		ts, err := s.Tasks(a.Str("ms"))
 		if err != nil {
@@ -369,7 +391,18 @@ func cmdTask(e *Env) error {
 			}
 			e.printf("\n")
 		}
+	case "adopt":
+		return cmdTaskAdopt(e, s)
 	case "next":
+		if a.Bool("all") {
+			shared := loadSharedClaims(s)
+			ts, _ := s.Tasks("")
+			for _, t := range ts {
+				if c := othersClaim(s, t, shared); c != nil {
+					e.printf("%s [%s] %s · %s %s\n", t.ID, t.Status, oneLine(t.Title, 50), e.t("claimed by", "认领："), claimDesc(c))
+				}
+			}
+		}
 		t := nextTask(s)
 		if t == nil {
 			e.printf("%s\n", e.t("no ready todo task", "没有可开始的任务"))
@@ -432,6 +465,7 @@ func replaceSection(body, name, section string) string {
 func nextTask(s *store.Store) *store.Task {
 	ms, _ := s.Milestones()
 	all, _ := s.Tasks("")
+	shared := loadSharedClaims(s)
 	st := map[string]string{}
 	for _, t := range all {
 		st[t.ID] = t.Status
@@ -450,7 +484,7 @@ func nextTask(s *store.Store) *store.Task {
 					ready = false
 				}
 			}
-			if ready {
+			if ready && othersClaim(s, t, shared) == nil {
 				return t
 			}
 		}
@@ -626,6 +660,11 @@ func setAttrs(s *store.Store, m *store.Meta, attrs map[string]string) error {
 			m.Reviewer = s.ResolveMember(v)
 		case "est", "estimate":
 			m.Estimate = v
+		case "budget":
+			if _, err := store.ParseBudget(v); err != nil {
+				return err
+			}
+			m.Budget = v
 		}
 	}
 	return nil
@@ -659,6 +698,12 @@ func cmdDecide(e *Env) error {
 				continue
 			}
 			from := d.Status
+			if a.Has("title") {
+				if r := badTitle(a.Str("title")); r != "" {
+					return badUsage("%s: %q", r, a.Str("title"))
+				}
+				d.Title = a.Str("title")
+			}
 			if st := a.Str("status"); st != "" {
 				if !store.Contains(store.DecStatuses, st) {
 					return badUsage("status must be one of %s", strings.Join(store.DecStatuses, "|"))
@@ -680,6 +725,9 @@ func cmdDecide(e *Env) error {
 	title := e.pos(0)
 	if title == "" {
 		return badUsage("decide needs a title")
+	}
+	if r := badTitle(title); r != "" {
+		return badUsage("%s: %q (give the decision's subject as the title)", r, title)
 	}
 	st := a.Str("status")
 	if st == "" {

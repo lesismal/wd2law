@@ -76,3 +76,57 @@ func TestInstallAll(t *testing.T) {
 		t.Fatalf("%d files left after uninstall", left)
 	}
 }
+
+func TestClaudeHooks(t *testing.T) {
+	root := t.TempDir()
+	path := ClaudeSettings(root)
+	orig := `{
+  "model": "opus",
+  "hooks": {
+    "Stop": [{"hooks": [{"type": "command", "command": "say done"}]}]
+  },
+  "permissions": {"allow": ["Bash(go test:*)"]}
+}
+`
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(orig), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ { // idempotent
+		if _, err := InstallClaudeHooks(root); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, _ := os.ReadFile(path)
+	s := string(b)
+	if strings.Count(s, "wd2law hook stop") != 1 || !strings.Contains(s, "say done") || !strings.Contains(s, "wd2law hook session-start") {
+		t.Fatalf("after install:\n%s", s)
+	}
+	if strings.Index(s, `"model"`) > strings.Index(s, `"hooks"`) || strings.Index(s, `"hooks"`) > strings.Index(s, `"permissions"`) {
+		t.Fatalf("key order changed:\n%s", s)
+	}
+	if !ClaudeHooksInstalled(root) {
+		t.Fatal("hooks not detected")
+	}
+	n, err := UninstallClaudeHooks(root)
+	if err != nil || n != 3 {
+		t.Fatalf("uninstall: %d %v", n, err)
+	}
+	b, _ = os.ReadFile(path)
+	if strings.Contains(string(b), "wd2law") || !strings.Contains(string(b), "say done") || !strings.Contains(string(b), "Bash(go test:*)") {
+		t.Fatalf("after uninstall:\n%s", b)
+	}
+	// a settings file with only our hooks loses the hooks key entirely
+	empty := t.TempDir()
+	if _, err := InstallClaudeHooks(empty); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UninstallClaudeHooks(empty); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(ClaudeSettings(empty)); strings.Contains(string(b), "hooks") {
+		t.Fatalf("empty hooks left: %s", b)
+	}
+}
