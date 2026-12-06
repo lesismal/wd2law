@@ -97,7 +97,7 @@ wd2law status --all            # every registered project
 wd2law projects                # the same projects as a table; add|scan|remove|prune manage the list
 ```
 
-`wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale.
+`wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale. Reports (`wd2law report`, the deck, SVG and Markdown) are always in both Chinese and English, whatever `--lang` the project was initialized with.
 
 Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)). The data format is described in [docs/spec.md](docs/spec.md).
 

@@ -149,7 +149,6 @@ func cmdReport(e *Env) error {
 
 func reportAll(e *Env) error {
 	var all []*report.Data
-	lang := "en"
 	for _, r := range store.Registry() {
 		s, err := store.OpenRoot(r.Root, store.DetectIdentity(r.Root, e.Args.Str("agent")))
 		if err != nil {
@@ -158,9 +157,6 @@ func reportAll(e *Env) error {
 		d, err := report.Compute(s, report.Filter{Since: e.Args.Str("since"), Until: e.Args.Str("until"), Member: e.Args.Str("member")})
 		if err != nil {
 			continue
-		}
-		if s.Project.Language == "zh" {
-			lang = "zh"
 		}
 		all = append(all, d)
 	}
@@ -172,7 +168,7 @@ func reportAll(e *Env) error {
 		out = filepath.Join(store.Home(), "reports", store.Today())
 	}
 	p := filepath.Join(out, "portfolio.html")
-	if err := store.WriteFile(p, []byte(report.PortfolioHTML(all, lang))); err != nil {
+	if err := store.WriteFile(p, []byte(report.PortfolioHTML(all))); err != nil {
 		return err
 	}
 	if e.Args.Bool("json") {

@@ -56,7 +56,7 @@ func trunc(s string, n int) string {
 
 // FlowSVG draws milestones as a metro line: done → active (pulsing) → planned.
 func FlowSVG(d *Data) string {
-	l := L(d.Language)
+	l := Bi()
 	n := len(d.Milestones)
 	W, H := 1180, 380
 	var b strings.Builder
@@ -154,7 +154,7 @@ func FlowSVG(d *Data) string {
 
 // GanttSVG draws plan (light) vs actual (solid) bars for rows [from, to).
 func GanttSVG(d *Data, from, to int) string {
-	l := L(d.Language)
+	l := Bi()
 	rows := d.Tasks
 	if to > len(rows) {
 		to = len(rows)
@@ -251,14 +251,14 @@ func GanttSVG(d *Data, from, to int) string {
 	fmt.Fprintf(&b, `<text x="%.1f" y="%d" class="sm" text-anchor="middle" style="fill:#ef4444;font-weight:700">%s</text>`, tx, H-4, l["today"])
 	// legend
 	fmt.Fprintf(&b, `<rect x="%d" y="%d" width="22" height="9" rx="4" fill="#94a3b8" opacity=".35"/><text x="%d" y="%d" class="sm">%s</text>`, 24, H-14, 52, H-5, l["plan"])
-	fmt.Fprintf(&b, `<rect x="%d" y="%d" width="22" height="10" rx="5" fill="#3b82f6"/><text x="%d" y="%d" class="sm">%s</text>`, 110, H-14, 138, H-5, l["actual_bar"])
+	fmt.Fprintf(&b, `<rect x="%d" y="%d" width="22" height="10" rx="5" fill="#3b82f6"/><text x="%d" y="%d" class="sm">%s</text>`, 150, H-14, 178, H-5, l["actual_bar"])
 	b.WriteString("</svg>")
 	return b.String()
 }
 
 // BurnSVG draws remaining work vs the ideal line.
 func BurnSVG(d *Data) string {
-	l := L(d.Language)
+	l := Bi()
 	W, H := 760, 400
 	left, right, top, bottom := 56, 20, 24, 48
 	var b strings.Builder
@@ -315,7 +315,7 @@ func BurnSVG(d *Data) string {
 	fmt.Fprintf(&b, `<circle cx="%.1f" cy="%.1f" r="6" fill="#3b82f6"/>`, px(n-1), py(float64(last.Remaining)))
 	lg := []struct{ c, t, dash string }{{"#3b82f6", l["remaining"], ""}, {"#10b981", l["done"], ""}, {"#94a3b8", l["ideal"], ` stroke-dasharray="6 5"`}}
 	for i, g := range lg {
-		x := left + 10 + i*120
+		x := left + 10 + i*170
 		fmt.Fprintf(&b, `<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="3"%s/><text x="%d" y="%d" class="sm">%s</text>`, x, H-10, x+24, H-10, g.c, g.dash, x+30, H-5, g.t)
 	}
 	b.WriteString("</svg>")
@@ -324,7 +324,7 @@ func BurnSVG(d *Data) string {
 
 // DonutSVG shows the task status split with the completion % in the middle.
 func DonutSVG(d *Data) string {
-	l := L(d.Language)
+	l := Bi()
 	t := d.Totals
 	W, H := 360, 400
 	var b strings.Builder
@@ -363,7 +363,7 @@ func DonutSVG(d *Data) string {
 
 // PeopleSVG draws horizontal bars of tasks done and hours, people and agents grouped.
 func PeopleSVG(d *Data) string {
-	l := L(d.Language)
+	l := Bi()
 	rows := d.People
 	if len(rows) > 12 {
 		rows = rows[:12]
@@ -430,7 +430,7 @@ func AgentColors(t *TokenStats) map[string]string {
 
 // TokensSVG draws tokens per day as bars stacked by agent.
 func TokensSVG(d *Data) string {
-	l := L(d.Language)
+	l := Bi()
 	W, H := 700, 330
 	left, right, top, bottom := 56, 10, 16, 56
 	var b strings.Builder

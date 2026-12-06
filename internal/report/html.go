@@ -172,7 +172,7 @@ func kpi(value float64, dec int, suffix, label, color string, barPct float64) st
 
 // HTML renders the full slide deck.
 func HTML(d *Data) string {
-	l := L(d.Language)
+	l := Bi()
 	accent := "#6366f1"
 	if c := d.Brand["primary"]; c != "" {
 		accent = c
@@ -400,14 +400,10 @@ func HTML(d *Data) string {
 	k.close()
 
 	body := strings.ReplaceAll(k.b.String(), "%TOTAL%", fmt.Sprint(k.n))
-	lang := "en"
-	if d.Language == "zh" {
-		lang = "zh-CN"
-	}
 	return fmt.Sprintf(`<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`+
 		`<title>%s · %s</title><style>%s</style></head><body><div id="stage">%s</div><div id="nav"><div></div></div>`+
 		`<div id="hint">← → · F · T · P</div><script>%s</script></body></html>`,
-		lang, e(d.Project), e(l["report"]), fmt.Sprintf(deckCSS, accent), body, deckJS)
+		"zh-CN", e(d.Project), e(l["report"]), fmt.Sprintf(deckCSS, accent), body, deckJS)
 }
 
 func tokOrDash(n int64) string {
@@ -421,26 +417,23 @@ func tokOrDash(n int64) string {
 func autoSummary(d *Data, l Labels) string {
 	t := d.Totals
 	var out []string
-	if d.Language == "zh" {
-		out = append(out, fmt.Sprintf("整体完成 %.0f%%（%d/%d），本期完成 %d 项", t.Percent, t.Done, t.Tasks-t.Dropped, t.PeriodDn))
-		for _, m := range d.Milestones {
-			if m.Status == "active" {
-				out = append(out, fmt.Sprintf("当前里程碑 %s %s：%.0f%%，截止 %s", m.ID, m.Title, m.Percent, orDash(m.Due)))
-			}
+	out = append(out, fmt.Sprintf("整体完成 %.0f%%（%d/%d），本期完成 %d 项", t.Percent, t.Done, t.Tasks-t.Dropped, t.PeriodDn))
+	for _, m := range d.Milestones {
+		if m.Status == "active" {
+			out = append(out, fmt.Sprintf("当前里程碑 %s %s：%.0f%%，截止 %s", m.ID, m.Title, m.Percent, orDash(m.Due)))
 		}
-		if t.Overdue > 0 || t.Blocked > 0 {
-			out = append(out, fmt.Sprintf("风险：延期 %d 项、阻塞 %d 项", t.Overdue, t.Blocked))
+	}
+	if t.Overdue > 0 || t.Blocked > 0 {
+		out = append(out, fmt.Sprintf("风险：延期 %d 项、阻塞 %d 项", t.Overdue, t.Blocked))
+	}
+	out = append(out, fmt.Sprintf("%.0f%% complete (%d/%d), %d done in period", t.Percent, t.Done, t.Tasks-t.Dropped, t.PeriodDn))
+	for _, m := range d.Milestones {
+		if m.Status == "active" {
+			out = append(out, fmt.Sprintf("Current milestone %s %s: %.0f%%, due %s", m.ID, m.Title, m.Percent, orDash(m.Due)))
 		}
-	} else {
-		out = append(out, fmt.Sprintf("%.0f%% complete (%d/%d), %d done in period", t.Percent, t.Done, t.Tasks-t.Dropped, t.PeriodDn))
-		for _, m := range d.Milestones {
-			if m.Status == "active" {
-				out = append(out, fmt.Sprintf("Current milestone %s %s: %.0f%%, due %s", m.ID, m.Title, m.Percent, orDash(m.Due)))
-			}
-		}
-		if t.Overdue > 0 || t.Blocked > 0 {
-			out = append(out, fmt.Sprintf("Risks: %d overdue, %d blocked", t.Overdue, t.Blocked))
-		}
+	}
+	if t.Overdue > 0 || t.Blocked > 0 {
+		out = append(out, fmt.Sprintf("Risks: %d overdue, %d blocked", t.Overdue, t.Blocked))
 	}
 	return strings.Join(out, "\n")
 }
@@ -453,14 +446,11 @@ func orDash(s string) string {
 }
 
 // PortfolioHTML renders a cross-project deck: one overview slide plus each project's milestone flow.
-func PortfolioHTML(all []*Data, lang string) string {
-	l := L(lang)
+func PortfolioHTML(all []*Data) string {
+	l := Bi()
 	k := &deck{l: l}
 	k.footer = "wd2law portfolio"
-	title := map[string]string{"zh": "项目组合进度", "en": "Portfolio progress"}[lang]
-	if title == "" {
-		title = "Portfolio progress"
-	}
+	title := "项目组合进度 / Portfolio progress"
 	k.open(title, title)
 	k.b.WriteString(`<div class="card rise"><table><tr>`)
 	fmt.Fprintf(&k.b, `<th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th></tr>`, l["title"], l["complete"], l["done"], l["doing"], l["blocked"], l["overdue"])
@@ -477,7 +467,7 @@ func PortfolioHTML(all []*Data, lang string) string {
 		k.close()
 	}
 	body := strings.ReplaceAll(k.b.String(), "%TOTAL%", fmt.Sprint(k.n))
-	return fmt.Sprintf(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`+
+	return fmt.Sprintf(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`+
 		`<title>%s</title><style>%s</style></head><body><div id="stage">%s</div><div id="nav"><div></div></div><div id="hint">← → · F · T · P</div><script>%s</script></body></html>`,
 		e(title), fmt.Sprintf(deckCSS, "#6366f1"), body, deckJS)
 }

@@ -43,7 +43,32 @@ var labels = map[string]Labels{
 	},
 }
 
-// L returns labels for a language.
+// biOverride holds bilingual labels that do not read well as "中文 / English".
+var biOverride = Labels{
+	"d": "d", "unattributed": "(未归属 / unattributed)",
+}
+
+func init() {
+	bi := Labels{}
+	for k, en := range labels["en"] {
+		zh := labels["zh"][k]
+		switch {
+		case biOverride[k] != "":
+			bi[k] = biOverride[k]
+		case zh == "" || zh == en:
+			bi[k] = en
+		default:
+			bi[k] = zh + " / " + en
+		}
+	}
+	labels["bi"] = bi
+}
+
+// Bi returns the bilingual (Chinese / English) labels that reports use,
+// whatever language the project was initialized with.
+func Bi() Labels { return labels["bi"] }
+
+// L returns labels for a language ("zh", "en" or "bi").
 func L(lang string) Labels {
 	if l, ok := labels[lang]; ok {
 		return l
@@ -70,7 +95,7 @@ func Bar(p float64, width int) string {
 
 // Markdown writes a full Markdown report (tables + Mermaid charts).
 func Markdown(w io.Writer, d *Data) {
-	l := L(d.Language)
+	l := Bi()
 	fmt.Fprintf(w, "# %s · %s\n\n", d.Project, l["report"])
 	fmt.Fprintf(w, "> %s %s · %s %s\n\n", l["generated"], d.GeneratedAt[:16], l["by"], d.GeneratedBy)
 	t := d.Totals

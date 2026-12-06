@@ -213,14 +213,15 @@ func TestLifecycle(t *testing.T) {
 	if n := strings.Count(string(html), `<section class="slide">`); n < 8 {
 		t.Fatalf("deck has %d slides", n)
 	}
-	if !strings.Contains(string(html), "<h2 class=\"rise\">Token usage</h2>") {
+	if !strings.Contains(string(html), "<h2 class=\"rise\">Token 用量 / Token usage</h2>") {
 		t.Fatal("deck lacks the token slide")
 	}
 	if !strings.Contains(string(html), "waiting for DB access") || !strings.Contains(string(html), "On track") {
 		t.Fatal("deck lacks blocker note or summary")
 	}
 	md, _ := os.ReadFile(filepath.Join(dir, "report.md"))
-	if !strings.Contains(string(md), "```mermaid") || !strings.Contains(string(md), "| M1-T02 |") {
+	if !strings.Contains(string(md), "```mermaid") || !strings.Contains(string(md), "| M1-T02 |") ||
+		!strings.Contains(string(md), "项目进度报告 / Progress Report") {
 		t.Fatalf("markdown report:\n%s", md)
 	}
 	if out := h.run("2026-12-13T09:00", "doctor"); !strings.Contains(out, "✓ no problems") || !strings.Contains(out, "L03") {
@@ -296,6 +297,15 @@ func TestReportMath(t *testing.T) {
 	}
 	if d.Totals.Done != 2 || d.Totals.Dropped != 1 || d.Totals.Percent != 100 || d.Totals.PeriodDn != 1 {
 		t.Fatalf("totals %+v", d.Totals)
+	}
+	// a zh project still gets a bilingual report
+	var md strings.Builder
+	report.Markdown(&md, d)
+	if !strings.Contains(md.String(), "项目进度报告 / Progress Report") || !strings.Contains(md.String(), "已完成 / done") {
+		t.Fatalf("report is not bilingual:\n%s", md.String())
+	}
+	if h := report.HTML(d); !strings.Contains(h, "整体完成") || !strings.Contains(h, "complete (") {
+		t.Fatal("auto summary is not bilingual")
 	}
 	slip := map[string]int{}
 	for _, r := range d.Tasks {
@@ -797,7 +807,7 @@ func TestBudget(t *testing.T) {
 	}
 	h.run("2026-12-01T09:32", "report", "--format", "md")
 	md, _ := os.ReadFile(filepath.Join(h.root, ".wd2law", "reports", "2026-12-01", "report.md"))
-	if !strings.Contains(string(md), "over token budget 115% (10k)") {
+	if !strings.Contains(string(md), "超出 token 预算 / over token budget 115% (10k)") {
 		t.Fatalf("report risks:\n%s", md)
 	}
 }
