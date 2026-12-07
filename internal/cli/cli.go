@@ -156,12 +156,25 @@ func reg(name, usage string, run func(e *Env) error) {
 
 // Main runs the CLI and returns an exit code.
 func Main(argv []string, out, errw io.Writer) int {
-	if len(argv) > 0 && (argv[0] == "help" || argv[0] == "-h" || argv[0] == "--help") {
+	lead := ""
+	if len(argv) > 0 {
+		lead = argv[0]
+		if strings.HasPrefix(lead, "-") {
+			// flags take one dash or two: -help is --help, -version is --version
+			switch strings.TrimLeft(lead, "-") {
+			case "h", "help":
+				lead = "help"
+			case "v", "version":
+				lead = "version"
+			}
+		}
+	}
+	if lead == "help" {
 		rest := Parse(argv[1:])
 		printUsage(out, helpZh(rest), len(rest.Pos) > 0 && rest.Pos[0] == "all" || rest.Bool("all"))
 		return 0
 	}
-	if len(argv) == 0 || (strings.HasPrefix(argv[0], "-") && argv[0] != "-v" && argv[0] != "--version") {
+	if len(argv) == 0 || (strings.HasPrefix(argv[0], "-") && lead != "version") {
 		// bare `wd2law`: the context inside a project, the help outside one
 		args := Parse(argv)
 		dir := args.Str("dir")
@@ -174,7 +187,7 @@ func Main(argv []string, out, errw io.Writer) int {
 		}
 		argv = append([]string{"context"}, argv...)
 	}
-	if argv[0] == "version" || argv[0] == "--version" || argv[0] == "-v" {
+	if lead == "version" {
 		fmt.Fprintln(out, "wd2law", Version)
 		return 0
 	}

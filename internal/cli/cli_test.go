@@ -386,6 +386,17 @@ func TestHelpZh(t *testing.T) {
 	if out := help(); !strings.Contains(out, "Daily commands") {
 		t.Fatalf("bare wd2law outside a project shows help: %s", out)
 	}
+	// one dash or two, as for every flag
+	for _, h := range []string{"-help", "--help", "-h", "--h"} {
+		if out := help(h, "all", "-lang", "zh"); !strings.Contains(out, "用法") || !strings.Contains(out, "tokens") {
+			t.Fatalf("%s all -lang zh: %s", h, out)
+		}
+	}
+	for _, v := range []string{"version", "-version", "--version", "-v", "--v"} {
+		if out := help(v); out != "wd2law "+Version+"\n" {
+			t.Fatalf("%s: %q", v, out)
+		}
+	}
 	if out := help("-h", "--lang", "zh"); !strings.Contains(out, "日常命令") || !strings.Contains(out, "进度概览") {
 		t.Fatalf("--lang zh: %s", out)
 	}
