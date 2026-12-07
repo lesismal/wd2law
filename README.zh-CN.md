@@ -68,13 +68,15 @@ wd2law update --dry-run     # 只显示会改什么，不写入
 wd2law                       # 当前在做什么、下一步
 wd2law start [任务]          # 开始工作；不指定任务则取下一个就绪任务
 wd2law note "进展"           # 记录进展
-wd2law done ["总结"]         # 验证并完成任务，保存交接，列出清理项
 wd2law save ["备注"]         # 写交接并提交；--all：连同所有改动；--proj：含整个项目的进度
-wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
+wd2law done ["总结"]         # 验证并完成任务，保存交接，列出清理项
 wd2law status                # 进度概览
+wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
 ```
 
 在仓库内，于你的 agent 中：
+
+Claude Code 的 `/` 菜单只列出常用命令：`/wd2law-start`、`/wd2law-checkpoint`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`。其余命令直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
 
 | 命令 | 作用 |
 |---|---|

@@ -68,13 +68,15 @@ Day to day you need seven commands (`wd2law help`); everything else is in `wd2la
 wd2law                       # where you are and what is next
 wd2law start [task]          # start working; no task = the next ready one
 wd2law note "progress"       # record progress
-wd2law done ["summary"]      # verify and finish the task, save the handoff, list cleanup
 wd2law save ["note"]         # write the handoff and commit it; --all: every change, --proj: whole-project progress
-wd2law clean                 # archive closed and stale sessions, remove temp files
+wd2law done ["summary"]      # verify and finish the task, save the handoff, list cleanup
 wd2law status                # progress overview
+wd2law clean                 # archive closed and stale sessions, remove temp files
 ```
 
 In your agent, inside a repo:
+
+Claude Code's `/` menu lists only the daily ones: `/wd2law-start`, `/wd2law-checkpoint`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`. For the rest, ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
 
 | command | what it does |
 |---|---|

@@ -47,6 +47,25 @@ func TestInstallAll(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law-report.md")); err == nil {
 		t.Fatal("dsh: wd2law-report command would shadow the wd2law-report skill")
 	}
+	// Claude's / menu: only the daily commands; other commands and the skills are Claude-only
+	for name, hidden := range map[string]bool{
+		".claude/commands/wd2law-continue.md": false, ".claude/commands/wd2law-start.md": false,
+		".claude/commands/wd2law-decide.md": true, ".claude/commands/wd2law-report.md": true,
+		".claude/skills/wd2law/SKILL.md": true, ".claude/skills/wd2law-report/SKILL.md": true,
+	} {
+		b, err := os.ReadFile(filepath.Join(home, name))
+		if err != nil || !strings.HasPrefix(string(b), "---\n") || strings.Contains(string(b), "user-invocable: false") != hidden {
+			t.Fatalf("%s: hidden should be %v: %s %v", name, hidden, b, err)
+		}
+	}
+	for _, c := range MenuCommands {
+		if _, err := os.Stat(filepath.Join(home, ".claude/commands/wd2law-"+c+".md")); err != nil {
+			t.Fatalf("menu command %s is not shipped", c)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".codex/prompts/wd2law-decide.md")); strings.Contains(string(b), "user-invocable") {
+		t.Fatal("codex: menu hiding is Claude-only")
+	}
 	if a, ok := Find("deepseek-harness-desktop"); !ok || a.Name != "dsh" {
 		t.Fatal("dsh alias")
 	}

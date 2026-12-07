@@ -152,6 +152,9 @@ func Plan(a Adapter, root string) ([]File, error) {
 			if err != nil {
 				return err
 			}
+			if a.Name == "claude" && d.Name() == "SKILL.md" {
+				b = hideFromMenu(b) // Claude still loads skills on its own; the / menu lists only the daily commands
+			}
 			out = append(out, File{filepath.Join(skillRoot, filepath.FromSlash(strings.TrimPrefix(p, "skills/"))), b})
 			return nil
 		})
@@ -190,10 +193,37 @@ func Plan(a Adapter, root string) ([]File, error) {
 		case "toml":
 			out = append(out, File{filepath.Join(base, commands, name+".toml"), Convert(b, "toml", hint)})
 		default:
-			out = append(out, File{filepath.Join(base, commands, name+".md"), Convert(b, a.Format, hint)})
+			b = Convert(b, a.Format, hint)
+			if a.Name == "claude" && !isMenuCommand(name) {
+				b = hideFromMenu(b)
+			}
+			out = append(out, File{filepath.Join(base, commands, name+".md"), b})
 		}
 	}
 	return out, nil
+}
+
+// MenuCommands are the daily commands Claude's / menu shows (checkpoint is
+// the command for wd2law note). Every other command and skill gets
+// user-invocable: false: Claude still runs it when asked in words, but the
+// menu stays short.
+var MenuCommands = []string{"start", "checkpoint", "save", "continue", "done", "status", "clean"}
+
+func isMenuCommand(name string) bool {
+	for _, c := range MenuCommands {
+		if name == "wd2law-"+c {
+			return true
+		}
+	}
+	return false
+}
+
+// hideFromMenu adds user-invocable: false to a file's front matter.
+func hideFromMenu(b []byte) []byte {
+	if !bytes.HasPrefix(b, []byte("---\n")) {
+		return b
+	}
+	return append([]byte("---\nuser-invocable: false\n"), b[4:]...)
 }
 
 // Convert renders a canonical command for an agent format. skillHint, if set,
