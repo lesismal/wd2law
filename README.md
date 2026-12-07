@@ -43,20 +43,22 @@ The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command 
 
 ### Update
 
-Pull and run the installer again:
+Once wd2law is installed, it updates itself:
 
 ```bash
-cd wd2law && git pull && sh install.sh
+wd2law update               # newest release, agent files, and this project
+wd2law update --all         # … and every project registered on this machine
+wd2law update --dry-run     # show what would change, write nothing
 ```
 
-The installer rebuilds the CLI and refreshes skills and commands for every agent it finds. Run outside a clone (for example piped from curl), it installs the newest `vX.Y.Z` tag with `go install`; set `WD2LAW_VERSION=v1.1.1` to install a given release.
-- **Changed files** are overwritten.
-- **Dropped files** that are no longer shipped are removed.
-- **Your own files** at the same paths are skipped unless you run `wd2law install --force`.
+`update` does three things:
+1. **The CLI.** It asks GitHub which release is the latest and replaces the program the way it was installed: a release archive is downloaded and checked against `SHA256SUMS`; a `go install` build is rebuilt with `go install …@vX.Y.Z` into the same folder; a build from a clone is left alone (pull and rebuild it). The new program then does steps 2 and 3, so they always run the new version's code. `--version vX.Y.Z` picks a release; `--no-self` skips this step.
+2. **Agent files.** Every install recorded in `~/.wd2law/installed.json`, global or single-repo, is refreshed: changed files are overwritten, files no longer shipped are removed, and your own files at the same paths are skipped.
+3. **Projects.** In the current project (`--all`: every registered one) it migrates `.wd2law/` when a release changes the data format and refreshes the rules block in `CLAUDE.md`/`AGENTS.md`/`GEMINI.md`. A file with uncommitted changes is skipped and listed. Nothing is committed: run `wd2law save "wd2law update"` in each changed project. `--self-only` skips this step.
 
-Two kinds of files are not refreshed by the installer, so update them yourself:
-- **Single-repo installs:** run `wd2law install --project` again in each repo installed that way.
-- **Rules blocks:** run `wd2law rules sync` in each project to refresh the block in `CLAUDE.md`/`AGENTS.md`.
+`wd2law` and the session-start hook mention it, without going online, when the current project needs `wd2law update`.
+
+From a clone you can also pull and run the installer again (`cd wd2law && git pull && sh install.sh`). Run outside a clone (for example piped from curl), the installer installs the newest `vX.Y.Z` tag with `go install`; set `WD2LAW_VERSION=v1.2.0` to install a given release.
 
 ## Use
 
@@ -88,7 +90,7 @@ In your agent, inside a repo:
 | `/wd2law-projects` | every project registered on this machine: progress, milestone, sessions, tokens, last activity |
 | `/wd2law-tokens` | token usage by person, agent, model, module, milestone, task or day |
 | `/wd2law-log` | event history: what changed, who, when |
-| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-security`, `/wd2law-rules`, `/wd2law-install` | review, ADRs, upkeep, security scans, installing or removing agent files |
+| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-security`, `/wd2law-rules`, `/wd2law-install`, `/wd2law-update` | review, ADRs, upkeep, security scans, installing, updating or removing agent files |
 
 The CLI works on its own too:
 

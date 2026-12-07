@@ -43,20 +43,22 @@ git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 
 ### 更新
 
-拉取代码并再次运行安装脚本：
+装好 wd2law 之后，用它自己更新：
 
 ```bash
-cd wd2law && git pull && sh install.sh
+wd2law update               # 最新版本、agent 的文件和当前项目
+wd2law update --all         # …… 以及本机注册的所有项目
+wd2law update --dry-run     # 只显示会改什么，不写入
 ```
 
-安装脚本会重新构建 CLI，并为找到的每个 agent 刷新 skill 和命令。在克隆目录之外运行时（例如通过 curl 管道执行），它会用 `go install` 安装最新的 `vX.Y.Z` 标签；设置 `WD2LAW_VERSION=v1.1.1` 可以安装指定版本。
-- **有变化的文件**会被覆盖。
-- **已不再发布的文件**会被删除。
-- **你自己放在相同路径的文件**会被跳过，除非运行 `wd2law install --force`。
+`update` 做三件事：
+1. **程序本身。** 向 GitHub 查询最新的发布版本，按原来的安装方式替换程序：发布包下载后用 `SHA256SUMS` 校验；`go install` 装的用 `go install …@vX.Y.Z` 重新编译到同一个目录；从克隆目录编译的不替换（拉取代码后自己重新编译）。替换后由新程序完成第 2、3 步，所以它们总是运行新版本的代码。`--version vX.Y.Z` 指定版本；`--no-self` 跳过这一步。
+2. **agent 的文件。** 重装 `~/.wd2law/installed.json` 记录的每一处安装（全局的和单仓库的）：有变化的文件被覆盖，不再发布的文件被删除，你自己放在相同路径的文件被跳过。
+3. **项目。** 在当前项目（`--all`：所有已注册的项目）里，发布版本改了数据格式时迁移 `.wd2law/`，并刷新 `CLAUDE.md`/`AGENTS.md`/`GEMINI.md` 中的规则区块。有未提交改动的文件会被跳过并列出。不会自动提交：在每个有改动的项目里运行 `wd2law save "wd2law update"`。`--self-only` 跳过这一步。
 
-有两类文件安装脚本不会刷新，需要自己更新：
-- **单仓库安装：** 在每个以这种方式安装的仓库里再次运行 `wd2law install --project`。
-- **规则区块：** 在每个项目里运行 `wd2law rules sync`，刷新 `CLAUDE.md`/`AGENTS.md` 中的区块。
+当前项目需要 `wd2law update` 时，`wd2law` 和 session-start hook 会提示（只检查本地，不联网）。
+
+也可以在克隆目录里拉取代码并再次运行安装脚本（`cd wd2law && git pull && sh install.sh`）。在克隆目录之外运行时（例如通过 curl 管道执行），安装脚本会用 `go install` 安装最新的 `vX.Y.Z` 标签；设置 `WD2LAW_VERSION=v1.2.0` 可以安装指定版本。
 
 ## 使用
 
@@ -88,7 +90,7 @@ wd2law status                # 进度概览
 | `/wd2law-projects` | 本机注册的所有项目：进度、里程碑、会话、token、最近活动 |
 | `/wd2law-tokens` | 按人、agent、模型、模块、里程碑、任务或天统计 token 用量 |
 | `/wd2law-log` | 事件历史：改了什么、谁、何时 |
-| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-security`、`/wd2law-rules`、`/wd2law-install` | 评审、ADR、日常维护、安全扫描、安装或移除 agent 文件 |
+| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-security`、`/wd2law-rules`、`/wd2law-install`、`/wd2law-update` | 评审、ADR、日常维护、安全扫描、安装、更新或移除 agent 文件 |
 
 CLI 也可以单独使用：
 

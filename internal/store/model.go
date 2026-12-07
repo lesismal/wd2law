@@ -2,7 +2,7 @@
 package store
 
 // SchemaVersion is the current data format version.
-const SchemaVersion = 1
+var SchemaVersion = 1 // a var only so tests can simulate a format change
 
 // Status values.
 const (

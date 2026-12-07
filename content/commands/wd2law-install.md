@@ -6,3 +6,4 @@ argument-hint: "[--agent a,b] [--project] [--force] [--hooks] [--git-hooks] | un
 2. Hooks are opt-in; confirm before adding them. `--hooks` adds Claude Code hooks to its settings.json: context at session start, a note in the session log at compaction, and a one-time reminder when files changed outside a session. `--git-hooks` adds git hooks to this repository that put a `Wd2law-Task` trailer on commits and link each commit to the open session. Existing hooks that are not wd2law's are never replaced without `--force`.
 3. Run `wd2law doctor` afterwards and report anything it flags.
 4. Tell the user that new or changed commands and hooks take effect after restarting the agent or starting a new session.
+5. To upgrade wd2law itself and refresh every install at once, use `/wd2law-update` instead.

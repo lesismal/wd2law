@@ -45,7 +45,7 @@
 - 项目内的路径改为相对项目根目录的路径，根目录本身写作 `.`；
 - 其他位于用户主目录下的路径改为 `~/…`。这包括当前用户的主目录，也包括任何机器上 `/Users/<name>`、`/home/<name>`、`C:\Users\<name>` 形式的路径。
 
-记录、备注、交接、事件和 token 用量都遵循这条规则。`local/` 是本工作目录自己的状态，保留绝对路径。`wd2law doctor` 会报告仍含绝对路径的旧文件，加 `--fix` 即可改写。
+记录、备注、交接、事件和 token 用量都遵循这条规则。`local/` 是本工作目录自己的状态，保留绝对路径。
 
 ## 记录
 
@@ -84,6 +84,15 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 - `init --detect` 还会输出 `tags`、`authors`（名字和提交数，从不显示邮箱）、`plan_docs` 和 `github`。
 
 任务正文：先是 `## Acceptance` 列表，然后是带时间戳的备注 `- YYYY-MM-DD HH:MM <member>: text`。
+
+## 版本和升级
+
+`project.yaml` 的 `schema_version` 是数据格式的版本。v1.0.0 起的每个版本都写 schema 1；`wd2law update` 支持 v1.0.0 及以后版本写下的数据。
+
+- 比数据旧的 wd2law 拒绝打开它，并提示运行 `wd2law update`。
+- 比数据新的 wd2law 能读取它（`wd2law`、`context`、`status`、`log`、`projects`、`doctor`、`rules`、session-start hook），但在 `wd2law update` 迁移之前拒绝所有会写入的命令，避免一个仓库里混有两种格式。
+- `wd2law update` 对每个项目，先按顺序运行从项目的 schema 到当前 schema 的迁移（每一步成功后写入 `schema_version`），再运行把 wd2law 生成的文件更新到本版本的修复（目前只有规则区块）。某一步要改的文件有未提交的改动时，这一步被跳过并列出；跳过的迁移会让后面的迁移也停下。不会自动提交。
+- `wd2law update --json` 输出 `{from, to, latest, method, replaced, installs: [{install, written, stale, error}], projects: [{name, path, schema, applied: [{step, files}], pending, skipped: [{step, reason}], error}], note}`。`method` 是 `release`、`go` 或 `source`；加 `--dry-run` 时步骤列在 `pending` 里。
 
 ## ID
 
@@ -142,6 +151,6 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 
 ## 时间
 
-时间戳是 RFC 3339 时刻。wd2law 推算出的所有日期都按项目时区计算，即 `project.yaml` 的 `timezone`。这包括今天、截止与延期、燃尽图、每日用量、按小时的用量和按月的日志文件。时区可以是 IANA 名称或偏移量，由 `init` 根据本机或 `--tz` 设置。因此不同时区的协作者看到的是同样的日期。没有 `timezone` 的项目使用 `created_at` 的偏移量，`wd2law doctor --fix` 会把它写入。
+时间戳是 RFC 3339 时刻。wd2law 推算出的所有日期都按项目时区计算，即 `project.yaml` 的 `timezone`。这包括今天、截止与延期、燃尽图、每日用量、按小时的用量和按月的日志文件。时区可以是 IANA 名称或偏移量，由 `init` 根据本机或 `--tz` 设置。因此不同时区的协作者看到的是同样的日期。没有 `timezone` 的项目使用 `created_at` 的偏移量。
 
 `WD2LAW_NOW`（RFC 3339）可覆盖时钟 —— 用于测试、演示和补录过去的工作。

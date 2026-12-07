@@ -81,6 +81,7 @@ func contextBrief(e *Env, s *store.Store, compacted bool) string {
 		w(" · %s", e.t("context was compacted; re-ground with `wd2law context`", "上下文已压缩；用 `wd2law context` 重新确认状态"))
 	}
 	w("\n")
+	w("%s", updateNotice(e, s))
 	if h := handoffSummary(s); h != "" {
 		w("handoff: %s\n", oneLine(h, 160))
 	}

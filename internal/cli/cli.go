@@ -18,6 +18,9 @@ import (
 // do not set it; there it comes from the module version Go embeds.
 var Version = "0.1.0-dev"
 
+// versionFromLdflags tells release builds (version set at build time) from go install builds.
+var versionFromLdflags = Version != "0.1.0-dev"
+
 func init() {
 	if Version == "0.1.0-dev" {
 		if bi, ok := debug.ReadBuildInfo(); ok {
@@ -84,6 +87,7 @@ var boolFlags = map[string]bool{
 	"push": true, "archived": true, "dry-run": true, "help": true, "h": true, "keep": true,
 	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
 	"strict": true, "proj": true, "proj-all": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
+	"self-only": true, "no-self": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).
@@ -133,6 +137,7 @@ type Env struct {
 	Dir  string
 	Args Args
 	zh   bool
+	cmd  string // the command being run
 }
 
 type command struct {
@@ -143,7 +148,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"start", "note", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "security", "projects", "hook"}
+var order = []string{"start", "note", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "update", "doctor", "security", "projects", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})
@@ -179,7 +184,7 @@ func Main(argv []string, out, errw io.Writer) int {
 	if dir == "" {
 		dir, _ = os.Getwd()
 	}
-	e := &Env{Out: out, Err: errw, Dir: dir, Args: args}
+	e := &Env{Out: out, Err: errw, Dir: dir, Args: args, cmd: name}
 	for _, c := range commands {
 		if c.name == name {
 			if args.Bool("help") || args.Bool("h") {
@@ -220,6 +225,10 @@ func (e *Env) open() (*store.Store, error) {
 		return nil, err
 	}
 	e.zh = s.Project.Language == "zh"
+	if s.Project.SchemaVersion < store.SchemaVersion && writes(e) {
+		return nil, fmt.Errorf("the data in %s is schema v%d, older than this wd2law's v%d: run `wd2law update` to migrate it first (read-only commands still work)",
+			store.DirName, s.Project.SchemaVersion, store.SchemaVersion)
+	}
 	if !store.Registered(s.Root) {
 		// a clone that never ran init registers itself on first use
 		_ = store.Register(s.Project.Name, s.Root)

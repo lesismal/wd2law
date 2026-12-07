@@ -45,7 +45,7 @@ Shared files are committed and read by every collaborator, so they never store o
 - paths inside the project become relative to the project root, and the root itself becomes `.`;
 - other paths under a home directory become `~/…`. This covers the current user's home and the `/Users/<name>`, `/home/<name>` and `C:\Users\<name>` forms from any machine.
 
-This applies to records, notes, handoffs, events and usage. `local/` keeps absolute paths because it is this checkout's own state. `wd2law doctor` reports older files that still contain absolute paths, and `--fix` rewrites them.
+This applies to records, notes, handoffs, events and usage. `local/` keeps absolute paths because it is this checkout's own state.
 
 ## Records
 
@@ -85,6 +85,15 @@ Conventions wd2law itself reads (`project.yaml` `conventions`; not copied into t
 - `init --detect` also reports `tags`, `authors` (names and commit counts; emails are never shown), `plan_docs` and `github`.
 
 Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <member>: text`.
+
+## Versions and upgrades
+
+`project.yaml` `schema_version` is the data format. Every release since v1.0.0 writes schema 1, and `wd2law update` supports data written by v1.0.0 and later.
+
+- A wd2law older than the data refuses to open it and says to run `wd2law update`.
+- A wd2law newer than the data reads it (`wd2law`, `context`, `status`, `log`, `projects`, `doctor`, `rules`, the session-start hook) but refuses every command that writes until `wd2law update` has migrated it, so two formats never mix in one repository.
+- `wd2law update` runs, per project, the migrations from the project's schema to the current one in order (each sets `schema_version` when it succeeds), then the repairs that bring files wd2law generates up to this version (today: the rules block). A step whose files have uncommitted changes is skipped and listed, and a skipped migration stops the later ones. Nothing is committed.
+- `wd2law update --json` prints `{from, to, latest, method, replaced, installs: [{install, written, stale, error}], projects: [{name, path, schema, applied: [{step, files}], pending, skipped: [{step, reason}], error}], note}`. `method` is `release`, `go` or `source`; with `--dry-run` steps are listed under `pending`.
 
 ## IDs
 
@@ -143,6 +152,6 @@ Cost: optional `pricing: {<model prefix>: {in, out, cache_read, cache_write}}` i
 
 ## Time
 
-Timestamps are RFC 3339 instants. Every date wd2law derives — today, due and overdue, burndown, daily usage, hourly usage buckets and the monthly log files — is computed in the project's time zone, `project.yaml` `timezone`. That zone is an IANA name or an offset, and `init` sets it from the machine or from `--tz`. So collaborators in different zones see the same days. A project without `timezone` uses its `created_at` offset, and `wd2law doctor --fix` writes it in.
+Timestamps are RFC 3339 instants. Every date wd2law derives — today, due and overdue, burndown, daily usage, hourly usage buckets and the monthly log files — is computed in the project's time zone, `project.yaml` `timezone`. That zone is an IANA name or an offset, and `init` sets it from the machine or from `--tz`. So collaborators in different zones see the same days. A project without `timezone` uses its `created_at` offset.
 
 `WD2LAW_NOW` (RFC 3339) overrides the clock — for tests, demos and back-filling past work.

@@ -287,6 +287,10 @@ func rulesBlock(s *store.Store) string {
 	return b.String()
 }
 
+// gitattributes makes git merge the append-only logs line by line, so several
+// collaborators appending to the same monthly file never conflict.
+const gitattributes = "*.jsonl merge=union\n"
+
 func syncRules(s *store.Store) ([]string, error) {
 	block := rulesBlock(s)
 	files := rulesFiles(s.Project.Agents)
@@ -437,6 +441,7 @@ func cmdContext(e *Env) error {
 		e.printf(" (%s)", s.Who.Branch)
 	}
 	e.printf(" · %s · %d/%d %s\n", s.Who.Actor(), t.Done, t.Tasks-t.Dropped, e.t("done", "完成"))
+	e.printf("%s", updateNotice(e, s))
 	if h := handoffSummary(s); h != "" {
 		e.printf("handoff: %s\n", h)
 	}

@@ -1,11 +1,8 @@
 package cli
 
 import (
-	"bytes"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -235,25 +232,12 @@ func cmdDoctor(e *Env) error {
 		}
 		return done()
 	}
-	if s.Project.Timezone == "" {
-		report("project.yaml has no timezone: dates follow created_at's offset")
-		if fix {
-			if t, err := time.Parse(time.RFC3339, s.Project.CreatedAt); err == nil {
-				s.Project.Timezone = store.ZoneName(t)
-			} else {
-				s.Project.Timezone = store.ZoneName(store.RawNow())
-			}
-			if err := s.SaveProject(); err == nil {
-				e.printf("  fixed: timezone %s\n", s.Project.Timezone)
-			}
-		}
-	}
 	if !verifyOn(s) {
 		e.printf("· %s\n", e.t("conventions.verify is off: `done` does not run build/test (turn on: wd2law init --conv verify=true)",
 			"conventions.verify 未开启：`done` 不执行 build/test（开启：wd2law init --conv verify=true）"))
 	}
 	if s.Project.SchemaVersion < store.SchemaVersion {
-		report("data schema v%d is older than v%d", s.Project.SchemaVersion, store.SchemaVersion)
+		report("data schema v%d is older than v%d: run `wd2law update`", s.Project.SchemaVersion, store.SchemaVersion)
 	}
 	if _, err := s.Milestones(); err != nil {
 		report("milestones: %v", err)
@@ -289,79 +273,22 @@ func cmdDoctor(e *Env) error {
 	if _, err := s.Decisions(); err != nil {
 		report("decisions: %v", err)
 	}
-	block := rulesBlock(s)
-	stale := false
-	for _, f := range rulesFiles(s.Project.Agents) {
-		p := filepath.Join(s.Root, f)
-		if !rules.Has(p) {
-			report("%s has no wd2law block", f)
-			stale = true
-			continue
-		}
-		b, _ := os.ReadFile(p)
-		if !strings.Contains(string(b), rules.Begin+"\n"+strings.TrimSpace(block)+"\n"+rules.End) {
+	staleFiles := staleRules(s)
+	for _, f := range staleFiles {
+		if rules.Has(filepath.Join(s.Root, f)) {
 			report("%s: wd2law block is out of date", f)
-			stale = true
+		} else {
+			report("%s has no wd2law block", f)
 		}
 	}
-	if stale && fix {
+	if len(staleFiles) > 0 && fix {
 		if _, err := syncRules(s); err == nil {
 			e.printf("  fixed: rules synced\n")
 		}
 	}
-	// shared records must not carry anyone's absolute paths
-	var abs []string
-	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		rel, _ := filepath.Rel(s.Dir, p)
-		if d.IsDir() {
-			if rel == "local" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if strings.HasSuffix(p, ".tmp") {
-			return nil
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return nil
-		}
-		if out := store.Portable(s.Root, b); !bytes.Equal(out, b) {
-			abs = append(abs, filepath.ToSlash(rel))
-			if fix {
-				_ = store.WriteFile(p, out)
-			}
-		}
-		return nil
-	})
-	for _, f := range abs {
-		report(".wd2law/%s contains absolute paths (use project-relative paths)", f)
-	}
-	if len(abs) > 0 && fix {
-		e.printf("  fixed: %d file(s) now use project-relative paths\n", len(abs))
-	}
 	findings = lint(s)
 	for _, f := range findings {
 		e.printf("⚠ %s %s %s: %s\n", f.ID, f.Rule, f.Target, f.Message)
-	}
-	if !ensureGitattributes(s, fix) {
-		report(".wd2law/.gitattributes does not union-merge the *.jsonl logs")
-	}
-	if dev := deviceData(s, fix); len(dev) > 0 {
-		report("machine names in %d shared file(s): %s", len(dev), strings.Join(dev, ", "))
-		if fix {
-			e.printf("  fixed: machine names removed\n")
-		}
-	}
-	gi, _ := os.ReadFile(s.Path(".gitignore"))
-	if !strings.Contains(string(gi), "local/") {
-		report(".wd2law/.gitignore does not ignore local/")
-		if fix {
-			_ = store.WriteFile(s.Path(".gitignore"), []byte("local/\nreports/\n*.tmp\n"))
-		}
 	}
 	return done()
 }
@@ -380,5 +307,5 @@ func doctorDone(e *Env, n, warnings int) error {
 	if n == 0 {
 		return fmt.Errorf("%d lint warning(s) (--strict)", warnings)
 	}
-	return fmt.Errorf("%d problem(s)%s", n, map[bool]string{true: "", false: "; `wd2law doctor --fix` repairs installs, rules, absolute paths and .gitignore"}[e.Args.Bool("fix")])
+	return fmt.Errorf("%d problem(s)%s", n, map[bool]string{true: "", false: "; `wd2law doctor --fix` repairs installs and rules blocks"}[e.Args.Bool("fix")])
 }

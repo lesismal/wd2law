@@ -47,4 +47,4 @@ if [ -n "${WD2LAW_AGENTS:-}" ]; then
 else
   wd2law install
 fi
-echo "done. In a repo, run /wd2law-init in your agent (or: wd2law init)."
+echo "done. In a repo, run /wd2law-init in your agent (or: wd2law init). Later, upgrade with: wd2law update"

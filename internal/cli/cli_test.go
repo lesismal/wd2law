@@ -568,21 +568,6 @@ func TestPortablePaths(t *testing.T) {
 	if ctx := h.run("2026-12-01T10:03", "context"); !strings.Contains(ctx, "edited internal/a.go") || !strings.Contains(ctx, "test cmd") {
 		t.Fatalf("context: %s", ctx)
 	}
-	// data written by an older version or by hand is reported and fixed by doctor
-	old := filepath.Join(h.root, ".wd2law", "decisions", "D999-x.md")
-	os.MkdirAll(filepath.Dir(old), 0o755)
-	os.WriteFile(old, []byte("---\nid: D999\ntitle: x\nstatus: accepted\n---\nsee "+abs+"\n"), 0o644)
-	if errs := h.fail("2026-12-01T10:04", "doctor"); !strings.Contains(errs, "problem") {
-		t.Fatalf("doctor: %s", errs)
-	}
-	var out, errb bytes.Buffer
-	Main([]string{"doctor", "--fix", "-C", h.root}, &out, &errb)
-	if !strings.Contains(out.String(), "decisions/D999-x.md contains absolute paths") || len(leak()) != 0 {
-		t.Fatalf("doctor --fix: %s %s %v", out.String(), errb.String(), leak())
-	}
-	if b, _ := os.ReadFile(old); !strings.Contains(string(b), "see internal/a.go") {
-		t.Fatalf("fixed file: %s", b)
-	}
 }
 
 func TestProjectTimezone(t *testing.T) {
@@ -925,38 +910,6 @@ func TestNoMachineNames(t *testing.T) {
 	}
 	if bad := scan(); len(bad) != 0 {
 		t.Fatalf("machine names stored in %v", bad)
-	}
-	// data from older versions: device fields and per-machine usage folders
-	d := filepath.Join(h.root, ".wd2law")
-	os.MkdirAll(filepath.Join(d, "usage", "old-mac"), 0o755)
-	os.WriteFile(filepath.Join(d, "usage", "old-mac", "2026-11.jsonl"),
-		[]byte(`{"ts":"2026-11-30T10:00:00+08:00","agent":"codex","by":"alice","device":"old-mac","module":"api","in":5,"out":7,"n":1}`+"\n"), 0o644)
-	ev := filepath.Join(d, "events", "2026-11.jsonl")
-	os.WriteFile(ev, []byte(`{"ts":"2026-11-30T10:00:00+08:00","by":"alice","actor":"human","device":"old-mac","kind":"save"}`+"\n<<<<<<< HEAD\n"), 0o644)
-	sess := filepath.Join(d, "sessions", "active", "Sold.md")
-	os.WriteFile(sess, []byte("---\nid: Sold\ntitle: old\nstatus: paused\nactor: human\ndevice: old-mac\n---\n\nnotes\n"), 0o644)
-	if errs := h.fail("2026-12-01T09:05", "doctor"); !strings.Contains(errs, "problem") {
-		t.Fatal(errs)
-	}
-	var out, errb bytes.Buffer
-	Main([]string{"doctor", "--fix", "-C", h.root}, &out, &errb)
-	if !strings.Contains(out.String(), "machine names in 3 shared file(s)") {
-		t.Fatalf("doctor --fix: %s %s", out.String(), errb.String())
-	}
-	if bad := scan(); len(bad) != 0 {
-		t.Fatalf("after fix: %v", bad)
-	}
-	if b, _ := os.ReadFile(ev); !strings.Contains(string(b), "<<<<<<< HEAD") || !strings.Contains(string(b), `"kind":"save"`) {
-		t.Fatalf("event log damaged: %s", b)
-	}
-	if b, _ := os.ReadFile(sess); !strings.Contains(string(b), "status: paused") || !strings.Contains(string(b), "notes") {
-		t.Fatalf("session damaged: %s", b)
-	}
-	if b, err := os.ReadFile(filepath.Join(d, "usage", "2026-11.jsonl")); err != nil || !strings.Contains(string(b), `"out":7`) {
-		t.Fatalf("usage not moved: %s %v", b, err)
-	}
-	if _, err := os.Stat(filepath.Join(d, "usage", "old-mac")); err == nil {
-		t.Fatal("per-machine usage folder left behind")
 	}
 }
 

@@ -60,7 +60,7 @@ func OpenRoot(root string, who Identity) (*Store, error) {
 		return nil, err
 	}
 	if p.SchemaVersion > SchemaVersion {
-		return nil, fmt.Errorf("data schema v%d is newer than this wd2law (v%d); upgrade wd2law", p.SchemaVersion, SchemaVersion)
+		return nil, fmt.Errorf("data schema v%d is newer than this wd2law (v%d): run `wd2law update`", p.SchemaVersion, SchemaVersion)
 	}
 	loc, err := LoadZone(p.Timezone, p.CreatedAt)
 	if err != nil {
