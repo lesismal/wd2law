@@ -14,6 +14,7 @@ import (
 var usageZh = map[string]string{
 	"start":     "[<任务>...] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务（session start）",
 	"note":      "\"进展\"   记录当前 session 的进展（session checkpoint）",
+	"continue":  "[<任务>...]   接着工作：有当前 session 就继续，否则接续你最近一个打开或暂停的 session（session resume），都没有就开始下一个就绪任务",
 	"init":      "[--name N] [--type T] [--lang zh|en] [--tz ZONE] [--desc D] [--stack a,b] [--agents claude,codex,...] [--conv key=val]... [--detect] [--json]   初始化项目",
 	"context":   "[--json]   开始或继续工作所需的最小上下文",
 	"status":    "[--all] [--json]   进度概览",
@@ -90,13 +91,14 @@ func usageOf(c command, zh bool) string {
 
 // dailyHelp is the short form of the daily commands, for the default help.
 var dailyHelp = map[string][2]string{
-	"":       {"where you are and what is next (wd2law context)", "当前在做什么、下一步（wd2law context）"},
-	"start":  {"[task] [\"intent\"]   start working; no task = the next ready one", "[任务] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务"},
-	"note":   {"\"progress\"   record progress", "\"进展\"   记录进展"},
-	"done":   {"[\"summary\"]   verify and finish the current task, then save", "[\"总结\"]   验证并完成当前任务，然后自动 save"},
-	"save":   {"[\"note\"] [--all] [--proj]   write the handoff and commit it; --all: every change too; --proj: whole-project progress", "[\"备注\"] [--all] [--proj]   写交接并提交；--all：连同所有改动；--proj：含整个项目的进度"},
-	"status": {"progress overview", "进度概览"},
-	"clean":  {"archive closed and stale sessions, remove temp files", "归档已关闭和过期的会话，删除临时文件"},
+	"":         {"where you are and what is next (wd2law context)", "当前在做什么、下一步（wd2law context）"},
+	"start":    {"[task] [\"intent\"]   start working; no task = the next ready one", "[任务] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务"},
+	"note":     {"\"progress\"   record progress", "\"进展\"   记录进展"},
+	"done":     {"[\"summary\"]   verify and finish the current task, then save", "[\"总结\"]   验证并完成当前任务，然后自动 save"},
+	"continue": {"[task]   pick work back up: the current session, your latest open or paused one, or the next ready task", "[任务]   接着工作：当前 session、你最近打开或暂停的 session，或下一个就绪任务"},
+	"save":     {"[\"note\"] [--all] [--proj]   write the handoff and commit it; --all: every change too; --proj: whole-project progress", "[\"备注\"] [--all] [--proj]   写交接并提交；--all：连同所有改动；--proj：含整个项目的进度"},
+	"status":   {"progress overview", "进度概览"},
+	"clean":    {"archive closed and stale sessions, remove temp files", "归档已关闭和过期的会话，删除临时文件"},
 }
 
 func printUsage(w io.Writer, zh, all bool) {

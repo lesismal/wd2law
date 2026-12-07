@@ -970,3 +970,48 @@ func TestModuleVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestContinue(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	if err := os.WriteFile(filepath.Join(h.root, "plan.md"), []byte(outline), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-01T09:05", "plan", "import", filepath.Join(h.root, "plan.md"))
+
+	// nothing open: start the next ready task
+	out := h.run("2026-12-01T10:00", "continue")
+	if !strings.Contains(out, "M0-T01") || strings.Contains(out, "resumed") {
+		t.Fatalf("continue with no session starts the next task: %s", out)
+	}
+	id := h.store().CurrentSession()
+	h.run("2026-12-01T10:30", "note", "draft", "written", "--next", "review")
+
+	// a current session: carry on with it
+	out = h.run("2026-12-01T10:31", "continue")
+	for _, want := range []string{id + " continues", "last: draft written", "next: review", "M0-T01"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("continue missing %q:\n%s", want, out)
+		}
+	}
+	h.fail("2026-12-01T10:32", "continue", "M0-T02") // the current session is on another task
+
+	// paused: resume it rather than start another
+	h.run("2026-12-01T10:40", "session", "pause")
+	if out := h.run("2026-12-01T11:00", "continue"); !strings.Contains(out, id+" resumed") || !strings.Contains(out, "last: draft written") {
+		t.Fatalf("continue resumes the paused session: %s", out)
+	}
+	if cur := h.store().CurrentSession(); cur != id {
+		t.Fatalf("current session = %q, want %q", cur, id)
+	}
+
+	// a task no session covers: a new session on it
+	h.run("2026-12-01T11:10", "session", "pause")
+	out = h.run("2026-12-01T11:20", "continue", "M0-T02")
+	if strings.Contains(out, "resumed") || !strings.Contains(out, "M0-T02") {
+		t.Fatalf("continue on an uncovered task starts it: %s", out)
+	}
+	if cur := h.store().CurrentSession(); cur == id || cur == "" {
+		t.Fatalf("continue M0-T02 should open a new session, current = %q", cur)
+	}
+}

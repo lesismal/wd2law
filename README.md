@@ -62,13 +62,14 @@ From a clone you can also pull and run the installer again (`cd wd2law && git pu
 
 ## Use
 
-Day to day you need seven commands (`wd2law help`); everything else is in `wd2law help all`:
+Day to day you need eight commands (`wd2law help`); everything else is in `wd2law help all`:
 
 ```bash
 wd2law                       # where you are and what is next
 wd2law start [task]          # start working; no task = the next ready one
 wd2law note "progress"       # record progress
 wd2law save ["note"]         # write the handoff and commit it; --all: every change, --proj: whole-project progress
+wd2law continue [task]       # pick work back up: current session, your latest open/paused one, or the next ready task
 wd2law done ["summary"]      # verify and finish the task, save the handoff, list cleanup
 wd2law status                # progress overview
 wd2law clean                 # archive closed and stale sessions, remove temp files
