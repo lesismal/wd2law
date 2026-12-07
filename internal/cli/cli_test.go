@@ -992,3 +992,17 @@ func TestLogsMergeWithoutConflict(t *testing.T) {
 		t.Fatalf("merged log:\n%s", b)
 	}
 }
+
+func TestModuleVersion(t *testing.T) {
+	for in, want := range map[string]string{
+		"v1.0.0":                             "1.0.0",
+		"v1.1.0-rc1":                         "1.1.0-rc1",
+		"v0.0.0-20261207010203-abcdef123456": "0.0.0-20261207010203-abcdef123456",
+		"(devel)":                            "0.1.0-dev",
+		"":                                   "0.1.0-dev",
+	} {
+		if got := moduleVersion(in, "0.1.0-dev"); got != want {
+			t.Errorf("moduleVersion(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

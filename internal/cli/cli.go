@@ -7,13 +7,33 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 
 	"github.com/lesismal/wd2law/internal/store"
 )
 
-// Version is set at build time.
+// Version is set at build time by release builds (-ldflags -X). Builds made
+// with `go install github.com/lesismal/wd2law/cmd/wd2law@vX.Y.Z` (install.sh)
+// do not set it; there it comes from the module version Go embeds.
 var Version = "0.1.0-dev"
+
+func init() {
+	if Version == "0.1.0-dev" {
+		if bi, ok := debug.ReadBuildInfo(); ok {
+			Version = moduleVersion(bi.Main.Version, Version)
+		}
+	}
+}
+
+// moduleVersion turns an embedded module version into wd2law's version
+// format ("v1.0.0" → "1.0.0"); local builds report "(devel)" and keep def.
+func moduleVersion(v, def string) string {
+	if v == "" || v == "(devel)" {
+		return def
+	}
+	return strings.TrimPrefix(v, "v")
+}
 
 // Args are parsed command-line arguments.
 type Args struct {
