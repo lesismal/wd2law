@@ -76,14 +76,14 @@ wd2law clean                 # archive closed and stale sessions, remove temp fi
 
 In your agent, inside a repo:
 
-Claude Code's `/` menu lists only the daily ones: `/wd2law-start`, `/wd2law-checkpoint`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`. For the rest, ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
+Claude Code's `/` menu lists only the daily ones: `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`. For the rest, ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
 
 | command | what it does |
 |---|---|
 | `/wd2law-init` | asks the project type, language and agents, then writes `.wd2law/` and the rules block in `CLAUDE.md`/`AGENTS.md`; in a repo with history it drafts the roadmap and dev-plan from git and the project's docs, with real dates and authors |
 | `/wd2law-roadmap`, `/wd2law-plan` | milestones, then tasks with acceptance criteria |
 | `/wd2law-start`, `/wd2law-continue` | start or resume work; continue checks first whether the task is already done |
-| `/wd2law-checkpoint` | saves progress before a pause or a switch |
+| `/wd2law-note` | saves progress before a pause or a switch |
 | `/wd2law-session`, `/wd2law-context` | the current session's progress (or list, pause, resume, close); the minimal context without starting anything |
 | `/wd2law-task` | show, list or update tasks; the next ready task |
 | `/wd2law-done` | verifies the task, marks it done, archives the session and lists cleanup |

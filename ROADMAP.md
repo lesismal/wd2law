@@ -97,7 +97,7 @@ Commands are named `wd2law-<action>` (shown in different agents as `/wd2law-init
 | | `wd2law-decide` | Record an ADR. |
 | **Execute** | `wd2law-start` | Open a session: pick/claim a task, write down the intent, check prerequisites and that the working tree is clean. |
 | | `wd2law-continue` | Read handoff + active session + plan and decide whether the current task is finished: if not, keep working on it; if so, say so and suggest the next task. |
-| | `wd2law-checkpoint` | Save progress mid-task (long tasks, context nearly full, switching agent). |
+| | `wd2law-note` | Save progress mid-task (long tasks, context nearly full, switching agent). |
 | **Follow up** | `wd2law-status` | Progress overview: milestone completion, tasks in progress/blocked, active sessions, recent changes. |
 | | `wd2law-review` | Review current changes against the task's acceptance criteria; write the result back to the task status. |
 | | `wd2law-report` | Generate a **full project progress report**: progress tables + visual flow/progress charts, output that can go straight into a PPT or be presented directly (see 3.1). Supports `--since/--until` time ranges, `--member` per person, `--milestone` per milestone, `--all` across projects. |

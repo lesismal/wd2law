@@ -76,14 +76,14 @@ wd2law clean                 # 归档已关闭和过期的会话，删除临时�
 
 在仓库内，于你的 agent 中：
 
-Claude Code 的 `/` 菜单只列出常用命令：`/wd2law-start`、`/wd2law-checkpoint`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`。其余命令直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
+Claude Code 的 `/` 菜单只列出常用命令：`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`。其余命令直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
 
 | 命令 | 作用 |
 |---|---|
 | `/wd2law-init` | 询问项目类型、语言和 agent，然后写入 `.wd2law/` 以及 `CLAUDE.md`/`AGENTS.md` 中的规则区块；在已有历史的仓库里，根据 git 和项目文档起草 roadmap 和 dev-plan，带上真实的日期和作者 |
 | `/wd2law-roadmap`、`/wd2law-plan` | 先定里程碑，再拆出带验收标准的任务 |
 | `/wd2law-start`、`/wd2law-continue` | 开始或继续工作；continue 会先检查任务是否已经完成 |
-| `/wd2law-checkpoint` | 在暂停或切换前保存进度 |
+| `/wd2law-note` | 在暂停或切换前保存进度 |
 | `/wd2law-session`、`/wd2law-context` | 当前 session 的进度（或列出、暂停、恢复、关闭）；不启动任何工作的最小上下文 |
 | `/wd2law-task` | 查看、列出或更新任务；下一个可做的任务 |
 | `/wd2law-done` | 验证任务、标记完成、归档 session 并列出清理事项 |

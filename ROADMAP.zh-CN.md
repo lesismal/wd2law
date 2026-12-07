@@ -97,7 +97,7 @@
 | | `wd2law-decide` | 记录一条 ADR。 |
 | **执行** | `wd2law-start` | 开一个 session：选定/认领任务，写下意图，检查前置依赖与工作区是否干净。 |
 | | `wd2law-continue` | 读取 handoff + 活跃 session + plan，判断当前任务是否已完成：未完成则接着做，已完成则提示并建议下一个任务。 |
-| | `wd2law-checkpoint` | 中途保存进度（长任务、上下文快满、要切 agent 时）。 |
+| | `wd2law-note` | 中途保存进度（长任务、上下文快满、要切 agent 时）。 |
 | **跟进** | `wd2law-status` | 进度总览：里程碑完成度、进行中/阻塞任务、活跃 session、最近变更。 |
 | | `wd2law-review` | 对照任务验收标准审查当前改动，结论写回任务状态。 |
 | | `wd2law-report` | 生成**项目完整进度报告**：进度表格 + 可视化流程/进度图，输出可直接放进 PPT 或直接演示的页面（详见 3.1）。支持 `--since/--until` 时间范围、`--member` 按人、`--milestone` 按里程碑、`--all` 跨项目汇总。 |

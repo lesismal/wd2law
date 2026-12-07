@@ -203,11 +203,10 @@ func Plan(a Adapter, root string) ([]File, error) {
 	return out, nil
 }
 
-// MenuCommands are the daily commands Claude's / menu shows (checkpoint is
-// the command for wd2law note). Every other command and skill gets
-// user-invocable: false: Claude still runs it when asked in words, but the
-// menu stays short.
-var MenuCommands = []string{"start", "checkpoint", "save", "continue", "done", "status", "clean"}
+// MenuCommands are the daily commands Claude's / menu shows. Every other
+// command and skill gets user-invocable: false: Claude still runs it when
+// asked in words, but the menu stays short.
+var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean"}
 
 func isMenuCommand(name string) bool {
 	for _, c := range MenuCommands {
