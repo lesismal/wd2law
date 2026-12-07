@@ -43,6 +43,23 @@ func cmdInit(e *Env) error {
 		}
 		e.printf("readme: %s\nremote: %s\ncommits: %s (since %s)\nrules_files: %s\ntodo_comments: %d\nempty: %v\n",
 			det.Readme, det.Remote, det.Commits, det.First, strings.Join(det.Rules, ","), det.TODOs, det.Empty)
+		tags := fmt.Sprint(det.Tags)
+		if det.LatestTag != "" {
+			tags += fmt.Sprintf(" (latest %s %s)", det.LatestTag, det.TagDate)
+		}
+		var as []string
+		for i, x := range det.Authors {
+			if i == 5 {
+				as = append(as, "…")
+				break
+			}
+			as = append(as, fmt.Sprintf("%s %d", x.Name, x.Commits))
+		}
+		authors := fmt.Sprint(len(det.Authors))
+		if len(as) > 0 {
+			authors += " (" + strings.Join(as, ", ") + ")"
+		}
+		e.printf("tags: %s\nauthors: %s\nplan_docs: %s\ngithub: %s\n", tags, authors, strings.Join(det.PlanDocs, ","), det.GitHub)
 		return nil
 	}
 
@@ -168,7 +185,10 @@ func cmdInit(e *Env) error {
 	}
 	e.printf("wd2law %s: %s (%s, %s) · rules → %s\n", verb, s.Project.Name, s.Project.Type, s.Project.Language, strings.Join(files, ", "))
 	ms, _ := s.Milestones()
-	if len(ms) == 0 {
+	if len(ms) == 0 && det.Commits != "" && det.Commits != "0" {
+		e.printf("%s\n", e.t("existing history: draft the plan with `wd2law plan draft > plan.md`, edit it, then `wd2law plan import --dry-run plan.md` and `wd2law plan import plan.md`",
+			"已有历史：用 `wd2law plan draft > plan.md` 起草计划，修改后运行 `wd2law plan import --dry-run plan.md` 预览，再 `wd2law plan import plan.md` 导入"))
+	} else if len(ms) == 0 {
 		e.printf("%s\n", e.t("next: create milestones with `wd2law ms add \"<title>\" --due YYYY-MM-DD`, then tasks with `wd2law task add M1 \"<title>\"`",
 			"下一步：`wd2law ms add \"<标题>\" --due YYYY-MM-DD` 创建里程碑，再用 `wd2law task add M1 \"<标题>\"` 添加任务"))
 	}

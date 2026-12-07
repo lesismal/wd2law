@@ -71,6 +71,18 @@ Conventions wd2law itself reads (`project.yaml` `conventions`; not copied into t
 - Commits: `checkpoint` and `close` link the session's own commits (`start_commit..HEAD`, author = `git config user.email`, no merges, not only `.wd2law/` changes) to the session and its tasks. A commit counts as untracked when it is in none of those lists, has no `Wd2law-Task` trailer, and falls outside every session window (a window runs until 1 hour after the session closes). `wd2law task adopt` turns such commits into a finished task.
 - `wd2law doctor` record checks: L01 title, L02 dates, L03 done without evidence, L04 no acceptance criteria, L05 decision sections, L06 untracked commits, L07 stale. Rule ids are stable, and new rules get new ids.
 
+## History (joining a project midway)
+
+`wd2law plan draft` prints the git history as a `plan import` outline. It makes one milestone per tag reachable from HEAD (else per month), one task per first-parent merge or squashed `(#N)` PR, and groups other commits by author and ISO week. It leaves out commits already on tasks and writes nothing. The agent edits the outline; `plan import [--dry-run]` creates it.
+
+- A task's `commits` attribute fills `commits`, `started_at` (first commit), `finished_at` (last commit, done tasks), `owner` (author with most commits) and `assignees` (all authors). Authors become members by email key. `[bot]` authors are skipped. A `Co-Authored-By` naming an agent (Claude, Codex, Gemini, Cursor, OpenCode, DeepSeek, Hermes) makes that agent the event's actor. `started`/`finished` attributes take precedence.
+- A milestone's `tag` attribute adds `tag:<name>` to its `refs`; a done milestone finishes at the tag's date. A new milestone's status, dates and owner otherwise follow its tasks.
+- Status: `[x]`/`status done` → done; `commits` without it → doing; else todo.
+- History events: besides `task.add` (now, by the importer), each task with history gets a `task.status` event at its `finished_at` (done) or `started_at`, `by` its owner, `meta {source: git|doc, imported_by, commits}`. A new milestone with history gets `ms.status` events at its start and finish, `meta.source: history`. These events go into the log file of their own month. `task adopt` works the same way: owner from the commits' authors, plus a `task.status` event at the last commit.
+- Idempotent: existing records are never changed. A heading matching an existing milestone by id, title or tag appends to it. A task is skipped when its id exists, its title exists in that milestone, or a commit of it is already recorded. Every attribute, revision and tag is checked before anything is written. `--dry-run` imports into a scratch copy and prints the result.
+- Burndown: a task enters the scope at the earliest of `created_at`, `started_at` and `finished_at`.
+- `init --detect` also reports `tags`, `authors` (names and commit counts; emails are never shown), `plan_docs` and `github`.
+
 Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <member>: text`.
 
 ## IDs
@@ -95,7 +107,7 @@ The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific e
 
 ## Events
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`. Reports derive contributions from events and session durations.
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`. Reports derive contributions from events and session durations. Events imported from history carry their own time (see History).
 
 ## Token usage
 

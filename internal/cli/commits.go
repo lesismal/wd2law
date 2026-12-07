@@ -19,13 +19,16 @@ type commitInfo struct {
 	Time    time.Time
 	Subject string
 	Tasks   []string // from the Wd2law-Task trailer
+	Name    string   // author
+	Email   string
+	Agents  []string // agents named in Co-Authored-By trailers
 }
 
 func headShort(root string) string { return git(root, "rev-parse", "--short=10", "HEAD") }
 
 // gitLog lists non-merge commits that touch files outside .wd2law/ (save commits are not work).
 func gitLog(root string, args ...string) []commitInfo {
-	base := []string{"log", "--no-merges", "--format=%h%x1f%aI%x1f%s%x1f%(trailers:key=" + TrailerKey + ",valueonly,separator=%x2C)%x1e"}
+	base := []string{"log", "--no-merges", "--format=%h%x1f%aI%x1f%s%x1f%(trailers:key=" + TrailerKey + ",valueonly,separator=%x2C)%x1f%an%x1f%ae%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e"}
 	base = append(base, args...)
 	base = append(base, "--", ".", ":(exclude)"+store.DirName)
 	out := git(root, base...)
@@ -41,6 +44,14 @@ func gitLog(root string, args ...string) []commitInfo {
 			for _, t := range strings.Split(f[3], ",") {
 				if t = strings.ToUpper(strings.TrimSpace(t)); t != "" {
 					c.Tasks = append(c.Tasks, t)
+				}
+			}
+		}
+		if len(f) > 6 {
+			c.Name, c.Email = f[4], f[5]
+			for _, co := range strings.Split(f[6], "\x1d") {
+				if a := coAuthorAgent(co); a != "" && !store.Contains(c.Agents, a) {
+					c.Agents = append(c.Agents, a)
 				}
 			}
 		}
@@ -233,14 +244,25 @@ func cmdTaskAdopt(e *Env, s *store.Store) error {
 	for i := len(cs) - 1; i >= 0; i-- {
 		t.Commits = append(t.Commits, cs[i].Hash)
 	}
-	t.StartedAt, t.FinishedAt = first.Time.In(store.Zone()).Format(time.RFC3339), last.Time.In(store.Zone()).Format(time.RFC3339)
-	t.Owner = s.MemberID()
-	t.Assignees = []string{s.MemberID()}
+	t.StartedAt, t.FinishedAt = stamp(first.Time), stamp(last.Time)
+	// the people are the commits' authors, unless given
+	at := attribute(s, cs)
+	if !a.Has("owner") {
+		t.Owner = firstOf(at.Owner, s.MemberID())
+	}
+	if !a.Has("assignee") {
+		t.Assignees = at.Assignees
+		if len(t.Assignees) == 0 {
+			t.Assignees = []string{s.MemberID()}
+		}
+	}
 	if err := s.SaveTask(t); err != nil {
 		return err
 	}
 	_ = s.Emit("task.add", t.ID, "", store.TaskDone, title)
 	_ = s.EmitMeta("task.adopt", t.ID, "", store.TaskDone, fmt.Sprintf("%d commit(s)", len(cs)), map[string]string{"commits": strings.Join(t.Commits, ",")})
+	// credit the work to its authors at the time it was done
+	emitHistory(s, "task.status", t.ID, store.TaskTodo, store.TaskDone, t.FinishedAt, t.Owner, at.Actor, "git", t.Commits)
 	_ = reconcileMs(s, msID, store.TaskDone)
 	writeOverview(s)
 	e.printf("%s %s · %d %s\n", t.ID, title, len(cs), e.t("commit(s) adopted", "个提交已补录"))

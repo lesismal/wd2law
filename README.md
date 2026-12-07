@@ -64,7 +64,7 @@ In your agent, inside a repo:
 
 | command | what it does |
 |---|---|
-| `/wd2law-init` | asks the project type, language and agents, then writes `.wd2law/` and the rules block in `CLAUDE.md`/`AGENTS.md`; for existing code it can draft a roadmap |
+| `/wd2law-init` | asks the project type, language and agents, then writes `.wd2law/` and the rules block in `CLAUDE.md`/`AGENTS.md`; in a repo with history it drafts the roadmap and dev-plan from git and the project's docs, with real dates and authors |
 | `/wd2law-roadmap`, `/wd2law-plan` | milestones, then tasks with acceptance criteria |
 | `/wd2law-start`, `/wd2law-continue` | start or resume work; continue checks first whether the task is already done |
 | `/wd2law-checkpoint` | saves progress before a pause or a switch |
@@ -82,6 +82,8 @@ The CLI works on its own too:
 
 ```bash
 wd2law init --lang en --type service --agents claude,codex
+wd2law plan draft > plan.md                # existing repo: milestones per tag, tasks per PR, from git
+wd2law plan import --dry-run plan.md       # after editing: preview dates and owners, then import without --dry-run
 wd2law ms add "Core API" --due 2026-12-20 --owner alice
 wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
 wd2law session start M0-T01
@@ -99,7 +101,9 @@ wd2law projects                # the same projects as a table; add|scan|remove|p
 
 `wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale. Reports (`wd2law report`, the deck, SVG and Markdown) are always in both Chinese and English, whatever `--lang` the project was initialized with.
 
-Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)). The data format is described in [docs/spec.md](docs/spec.md).
+Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)).
+
+Joining a project midway: `wd2law plan draft` turns the git history into an outline. It has one milestone per tag and one task per PR, and every task carries its commits. The agent edits it with the roadmap, TODO and changelog files and adds the planned work. `plan import` then dates every finished task and milestone by its commits and tags and credits it to the commits' authors, so the burndown, Gantt and contributions show the real history. Re-running adds only what is new. With several repositories, onboard each one and view them together with `wd2law report --all`. The data format is described in [docs/spec.md](docs/spec.md).
 
 ## Develop
 

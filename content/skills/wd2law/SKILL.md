@@ -15,7 +15,8 @@ Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law se
 | milestones | `wd2law ms add "T" --due D --owner who`, `ms set M --status S`, `ms show M` |
 | tasks | `wd2law task add M "T" --due D --accept "..." [--budget 2M]`, `task set ID --status S --note "..."`, `task show ID`, `task next` |
 | work done outside a session | `wd2law task adopt <commit\|a..b\|--untracked> --ms M "T"` |
-| many at once | `wd2law plan import -` (outline on stdin) |
+| many at once | `wd2law plan import - [--dry-run]` (outline on stdin) |
+| joining a repo with history | `wd2law plan draft > plan.md` → edit → `plan import --dry-run plan.md` → `plan import plan.md` (references/planning.md) |
 | decisions | `wd2law decide "T" --context .. --decision .. --consequences ..`, `decide list` |
 | history | `wd2law log -n 20 [--id X]` |
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
@@ -25,7 +26,7 @@ Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law se
 Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).
 
 Read only when needed:
-- `references/planning.md` — splitting work, acceptance criteria, `plan import` format
+- `references/planning.md` — splitting work, acceptance criteria, `plan import` format, joining midway (`plan draft`)
 - `references/session.md` — session lifecycle and cleanup rules
 - `references/handoff.md` — what a good checkpoint/handoff contains
 - `references/data.md` — file layout and fields (debugging only)

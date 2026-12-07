@@ -22,6 +22,13 @@ type Detected struct {
 	TODOs    int               `json:"todo_comments"`
 	Empty    bool              `json:"empty"`
 	Language string            `json:"language"`
+	// History, for joining a project midway (`wd2law plan draft`).
+	Tags      int      `json:"tags"`
+	LatestTag string   `json:"latest_tag,omitempty"`
+	TagDate   string   `json:"latest_tag_date,omitempty"`
+	Authors   []Author `json:"authors"`
+	PlanDocs  []string `json:"plan_docs"`
+	GitHub    string   `json:"github,omitempty"`
 }
 
 func exists(root string, names ...string) bool {
@@ -158,6 +165,21 @@ func detect(root string) Detected {
 			}
 		}
 	}
+	tags := repoTags(root)
+	d.Tags = len(tags)
+	if len(tags) > 0 {
+		t := tags[len(tags)-1]
+		d.LatestTag, d.TagDate = t.Name, t.Time.Format("2006-01-02")
+	}
+	d.Authors = repoAuthors(root)
+	if d.Authors == nil {
+		d.Authors = []Author{}
+	}
+	d.PlanDocs = planDocs(root)
+	if d.PlanDocs == nil {
+		d.PlanDocs = []string{}
+	}
+	d.GitHub = githubRepo(d.Remote)
 	entries, _ := os.ReadDir(root)
 	d.Empty = true
 	for _, e := range entries {

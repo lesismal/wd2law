@@ -64,7 +64,7 @@ cd wd2law && git pull && sh install.sh
 
 | 命令 | 作用 |
 |---|---|
-| `/wd2law-init` | 询问项目类型、语言和 agent，然后写入 `.wd2law/` 以及 `CLAUDE.md`/`AGENTS.md` 中的规则区块；对已有代码可起草 roadmap |
+| `/wd2law-init` | 询问项目类型、语言和 agent，然后写入 `.wd2law/` 以及 `CLAUDE.md`/`AGENTS.md` 中的规则区块；在已有历史的仓库里，根据 git 和项目文档起草 roadmap 和 dev-plan，带上真实的日期和作者 |
 | `/wd2law-roadmap`、`/wd2law-plan` | 先定里程碑，再拆出带验收标准的任务 |
 | `/wd2law-start`、`/wd2law-continue` | 开始或继续工作；continue 会先检查任务是否已经完成 |
 | `/wd2law-checkpoint` | 在暂停或切换前保存进度 |
@@ -82,6 +82,8 @@ CLI 也可以单独使用：
 
 ```bash
 wd2law init --lang en --type service --agents claude,codex
+wd2law plan draft > plan.md                # 已有仓库：从 git 生成大纲，每个标签一个里程碑，每个 PR 一个任务
+wd2law plan import --dry-run plan.md       # 修改后预览日期和负责人，再去掉 --dry-run 导入
 wd2law ms add "Core API" --due 2026-12-20 --owner alice
 wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
 wd2law session start M0-T01
@@ -99,7 +101,9 @@ wd2law projects                # 以表格列出这些项目；add|scan|remove|p
 
 `wd2law -h`（以及 `wd2law <命令> -h`）在以下情况输出简体中文帮助：`--lang zh`、`WD2LAW_LANG=zh`、在语言为 `zh` 的项目内，或系统 locale 为 `zh_CN`。报告（`wd2law report` 生成的幻灯片、SVG 和 Markdown）始终为中英双语，与 `init` 时的 `--lang` 无关。
 
-批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。数据格式见 [docs/spec.zh-CN.md](docs/spec.zh-CN.md)。
+批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。
+
+中途接入：`wd2law plan draft` 把 git 历史整理成大纲，每个标签一个里程碑，每个 PR 一个任务，每个任务都带着它的提交。agent 参照 ROADMAP、TODO、CHANGELOG 等文档修改大纲，补上计划中的工作。之后用 `plan import` 导入：已完成的任务和里程碑按提交和标签记录时间，并记在提交作者名下，所以燃尽图、甘特图和贡献统计反映的是真实的历史。重复运行只会添加新的内容。有多个仓库时逐个接入，再用 `wd2law report --all` 汇总查看。数据格式见 [docs/spec.zh-CN.md](docs/spec.zh-CN.md)。
 
 ## 开发
 

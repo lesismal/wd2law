@@ -70,6 +70,18 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 - 提交：`checkpoint`、`close` 把本 session 自己的提交关联到 session 及其任务。范围是 `start_commit..HEAD`，作者为 `git config user.email`，不含 merge 和只改 `.wd2law/` 的提交。同时满足以下条件的提交算作"不属于任何任务"：不在这些记录里；没有 `Wd2law-Task` trailer；不在任何 session 时间窗内（时间窗延续到 session 关闭后 1 小时）。`wd2law task adopt` 为这些提交补建已完成任务。
 - `wd2law doctor` 记录检查：L01 标题、L02 日期、L03 无证据完成、L04 缺验收标准、L05 决策缺节、L06 未归属提交、L07 长期无进展。规则 ID 固定不变，新规则使用新 ID。
 
+## 历史（中途接入）
+
+`wd2law plan draft` 把 git 历史输出成 `plan import` 大纲。HEAD 可达的每个标签一个里程碑（没有标签则每月一个）。首父链上的每个合并提交或带 `(#N)` 的 squash 提交各算一个任务，其余提交按作者和 ISO 周归组。已记录在任务上的提交不再出现。这个命令不写任何文件。agent 修改大纲后用 `plan import [--dry-run]` 导入。
+
+- 任务的 `commits` 属性填入 `commits`、`started_at`（最早的提交）、`finished_at`（最晚的提交，仅限已完成的任务）、`owner`（提交最多的作者）和 `assignees`（全部作者）。作者按邮箱哈希映射为成员，`[bot]` 作者跳过。`Co-Authored-By` 中出现 agent（Claude、Codex、Gemini、Cursor、OpenCode、DeepSeek、Hermes）时，该 agent 作为事件的 actor。`started`/`finished` 属性优先。
+- 里程碑的 `tag` 属性在 `refs` 中加上 `tag:<名称>`；已完成的里程碑以标签时间为完成时间。新里程碑的状态、日期和 owner 由它的任务推出。
+- 状态：`[x]` 或 `status done` → done；有 `commits` 但没有 `[x]` → doing；否则 todo。
+- 历史事件：除了 `task.add`（现在、导入人），带历史的任务还会得到一条 `task.status` 事件，时间为 `finished_at`（已完成）或 `started_at`，`by` 是 owner，`meta` 为 `{source: git|doc, imported_by, commits}`。带历史的新里程碑在开始和完成时间各有一条 `ms.status` 事件，`meta.source` 为 `history`。这些事件写入它们自己所在月份的日志文件。`task adopt` 同理：owner 取提交作者，并在最后一个提交的时间补一条 `task.status` 事件。
+- 幂等：已有记录一律不修改。标题行的 id、标题或标签与已有里程碑相同，就追加到该里程碑。任务的 id 已存在、标题在该里程碑中已存在，或者它的某个提交已被记录，就跳过。所有属性、修订和标签都在写入前检查。`--dry-run` 在临时副本上导入并输出结果。
+- 燃尽图：任务进入范围的日期取 `created_at`、`started_at`、`finished_at` 中最早的一个。
+- `init --detect` 还会输出 `tags`、`authors`（名字和提交数，从不显示邮箱）、`plan_docs` 和 `github`。
+
 任务正文：先是 `## Acceptance` 列表，然后是带时间戳的备注 `- YYYY-MM-DD HH:MM <member>: text`。
 
 ## ID
@@ -94,7 +106,7 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 
 ## 事件
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`。报告根据事件和 session 时长计算贡献。
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`。报告根据事件和 session 时长计算贡献。从历史导入的事件带有它们自己的时间（见“历史”）。
 
 ## Token 用量
 

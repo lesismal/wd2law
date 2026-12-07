@@ -362,7 +362,7 @@ func burndown(s *store.Store, tasks []*store.Task, ms []*store.Milestone, today,
 		start = today
 	}
 	for _, t := range tasks {
-		if c, ok := dateOf(t.CreatedAt); ok && c.Before(start) {
+		if c, ok := inScope(t); ok && c.Before(start) {
 			start = c
 		}
 	}
@@ -401,7 +401,7 @@ func burndown(s *store.Store, tasks []*store.Task, ms []*store.Milestone, today,
 			if t.Status == store.TaskDropped {
 				continue
 			}
-			c, ok := dateOf(t.CreatedAt)
+			c, ok := inScope(t)
 			if ok && c.After(at) {
 				continue
 			}
@@ -427,6 +427,18 @@ func burndown(s *store.Store, tasks []*store.Task, ms []*store.Milestone, today,
 		}
 	}
 	return pts
+}
+
+// inScope is the day a task entered the scope: when it was recorded, or
+// earlier when work on it had already started (history imported from git).
+func inScope(t *store.Task) (time.Time, bool) {
+	c, ok := dateOf(t.CreatedAt)
+	for _, v := range []string{t.StartedAt, t.FinishedAt} {
+		if d, ok2 := dateOf(v); ok2 && (!ok || d.Before(c)) {
+			c, ok = d, true
+		}
+	}
+	return c, ok
 }
 
 func contributions(s *store.Store, tasks []*store.Task, sessions []*store.Session, events []store.Event, since time.Time, hasSince bool, today time.Time) []Contrib {

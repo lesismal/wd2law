@@ -185,6 +185,15 @@ func (s *Store) AgentID() string {
 	return s.ensureMember(s.Who.Agent, "agent")
 }
 
+// Human returns (and registers if new) the member id of a person known by a
+// git name and email, such as a commit author. The email is only hashed.
+func (s *Store) Human(name, email string) string {
+	return s.ensureHuman(name, EmailKey(email))
+}
+
+// Agent returns (and registers if new) the member id of an agent.
+func (s *Store) Agent(name string) string { return s.ensureMember(name, "agent") }
+
 // named reports whether m goes by name (its id, name or an alias).
 func (m Member) named(name string) bool {
 	if m.ID == name || strings.EqualFold(m.Name, name) {

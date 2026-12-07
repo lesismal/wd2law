@@ -1,10 +1,7 @@
 package cli
 
 import (
-	"bufio"
 	"fmt"
-	"io"
-	"os"
 	"regexp"
 	"strings"
 
@@ -13,8 +10,8 @@ import (
 
 func init() {
 	reg("ms", "add \"<title>\" [--due D] [--start D] [--owner who] [--budget 2M|$5] [--desc T] | set <M> [--status S] [--title T] [--due D] [--start D] [--owner who] [--budget B] | show <M>", cmdMs)
-	reg("task", "add <M> \"<title>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--budget 2M|$5] [--deps M1-T01] [--accept \"...\"]... | set <ID> [--status S] [same flags] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next [--all] | adopt <commit|a..b|--untracked> --ms M \"<title>\"", cmdTask)
-	reg("plan", "import <file|->   bulk-create milestones and tasks from a Markdown outline (see the wd2law skill)", cmdPlan)
+	reg("task", "add <M> \"<title>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--budget 2M|$5] [--deps M1-T01] [--accept \"...\"]... | set <ID> [--status S] [same flags] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next [--all] | adopt <commit|a..b|--untracked> --ms M \"<title>\"   (adopt: a done task for commits made outside any session, dated and owned by the commits)", cmdTask)
+	reg("plan", "import <file|-> [--dry-run] | draft [--since REV|DATE] [--by tag|month] [--json]   import: create milestones and tasks from a Markdown outline (see the wd2law skill); draft: print an outline of the git history to edit and import", cmdPlan)
 	reg("decide", "\"<title>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list", cmdDecide)
 	reg("log", "[-n 20] [--since D] [--id X] [--kind K] [--json]   event history", cmdLog)
 }
@@ -510,164 +507,6 @@ func parseAttrs(s string) (string, map[string]string) {
 		attrs[strings.ToLower(strings.TrimSuffix(k, ":"))] = strings.TrimSpace(v)
 	}
 	return strings.TrimSpace(parts[0]), attrs
-}
-
-func cmdPlan(e *Env) error {
-	if e.pos(0) != "import" || e.pos(1) == "" {
-		return badUsage("expected `plan import <file|->`")
-	}
-	s, err := e.open()
-	if err != nil {
-		return err
-	}
-	var r io.Reader = os.Stdin
-	if f := e.pos(1); f != "-" {
-		fh, err := os.Open(f)
-		if err != nil {
-			return err
-		}
-		defer fh.Close()
-		r = fh
-	}
-	var cur *store.Milestone
-	var last *store.Task
-	nMs, nTask := 0, 0
-	flush := func() error {
-		if last != nil {
-			if err := s.SaveTask(last); err != nil {
-				return err
-			}
-		}
-		last = nil
-		return nil
-	}
-	sc := bufio.NewScanner(r)
-	for sc.Scan() {
-		line := sc.Text()
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		if m := msLine.FindStringSubmatch(line); m != nil {
-			if err := flush(); err != nil {
-				return err
-			}
-			title, attrs := parseAttrs(m[2])
-			id := m[1]
-			if id != "" {
-				if ex, err := s.Milestone(id); err == nil {
-					cur = ex
-					continue
-				}
-			} else {
-				id = s.NextMilestoneID()
-			}
-			cur = &store.Milestone{Meta: s.NewMeta(id, title, store.MsPlanned)}
-			cur.Order = store.MsNum(id)
-			cur.Owner = s.MemberID()
-			if err := setAttrs(s, &cur.Meta, attrs); err != nil {
-				return err
-			}
-			if st := attrs["status"]; store.Contains(store.MsStatuses, st) {
-				cur.Status = st
-			}
-			if err := s.SaveMilestone(cur); err != nil {
-				return err
-			}
-			_ = s.Emit("ms.add", cur.ID, "", cur.Status, title)
-			nMs++
-			continue
-		}
-		if m := accLine.FindStringSubmatch(line); m != nil && last != nil {
-			last.Body = strings.TrimSpace(last.Body)
-			if last.Body == "" {
-				last.Body = "## Acceptance"
-			}
-			last.Body += "\n- " + strings.TrimSpace(m[1])
-			continue
-		}
-		if m := taskLine.FindStringSubmatch(line); m != nil {
-			if cur == nil {
-				return fmt.Errorf("task before any milestone heading: %q", line)
-			}
-			if err := flush(); err != nil {
-				return err
-			}
-			title, attrs := parseAttrs(m[2])
-			id := m[1]
-			if id == "" {
-				id = s.NextTaskID(cur.ID)
-			} else if _, err := s.Task(id); err == nil {
-				continue // already imported
-			}
-			t := &store.Task{Meta: s.NewMeta(strings.ToUpper(id), title, store.TaskTodo), Milestone: cur.ID}
-			if err := setAttrs(s, &t.Meta, attrs); err != nil {
-				return err
-			}
-			if v := attrs["deps"]; v != "" {
-				t.Deps = upper(strings.Split(strings.ReplaceAll(v, " ", ""), ","))
-			}
-			if st := attrs["status"]; store.Contains(store.TaskStatuses, st) {
-				t.Status = st
-			}
-			if strings.Contains(line, "[x]") || strings.Contains(line, "[X]") {
-				t.Status = store.TaskDone
-				t.FinishedAt = store.NowStr()
-			}
-			if err := s.SaveTask(t); err != nil {
-				return err
-			}
-			_ = s.Emit("task.add", t.ID, "", t.Status, title)
-			last = t
-			nTask++
-		}
-	}
-	if err := flush(); err != nil {
-		return err
-	}
-	if err := sc.Err(); err != nil {
-		return err
-	}
-	if ms, err := s.Milestones(); err == nil {
-		for _, m := range ms {
-			_ = reconcileMs(s, m.ID, "")
-		}
-	}
-	writeOverview(s)
-	e.printf("imported %d milestones, %d tasks\n", nMs, nTask)
-	return nil
-}
-
-func setAttrs(s *store.Store, m *store.Meta, attrs map[string]string) error {
-	for k, v := range attrs {
-		switch k {
-		case "due":
-			if err := checkDate(v); err != nil {
-				return err
-			}
-			m.Due = v
-		case "start":
-			if err := checkDate(v); err != nil {
-				return err
-			}
-			m.PlannedStart = v
-		case "owner":
-			m.Owner = s.ResolveMember(v)
-		case "assignee", "assignees":
-			for _, x := range strings.Split(v, ",") {
-				m.Assignees = append(m.Assignees, s.ResolveMember(x))
-			}
-		case "reviewer":
-			m.Reviewer = s.ResolveMember(v)
-		case "est", "estimate":
-			m.Estimate = v
-		case "budget":
-			if _, err := store.ParseBudget(v); err != nil {
-				return err
-			}
-			m.Budget = v
-		}
-	}
-	return nil
 }
 
 // ---------- decisions ----------
