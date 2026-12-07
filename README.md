@@ -49,7 +49,7 @@ Pull and run the installer again:
 cd wd2law && git pull && sh install.sh
 ```
 
-The installer rebuilds the CLI and refreshes skills and commands for every agent it finds.
+The installer rebuilds the CLI and refreshes skills and commands for every agent it finds. Run outside a clone (for example piped from curl), it installs the newest `vX.Y.Z` tag with `go install`; set `WD2LAW_VERSION=v1.1.1` to install a given release.
 - **Changed files** are overwritten.
 - **Dropped files** that are no longer shipped are removed.
 - **Your own files** at the same paths are skipped unless you run `wd2law install --force`.

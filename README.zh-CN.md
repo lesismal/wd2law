@@ -49,7 +49,7 @@ git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 cd wd2law && git pull && sh install.sh
 ```
 
-安装脚本会重新构建 CLI，并为找到的每个 agent 刷新 skill 和命令。
+安装脚本会重新构建 CLI，并为找到的每个 agent 刷新 skill 和命令。在克隆目录之外运行时（例如通过 curl 管道执行），它会用 `go install` 安装最新的 `vX.Y.Z` 标签；设置 `WD2LAW_VERSION=v1.1.1` 可以安装指定版本。
 - **有变化的文件**会被覆盖。
 - **已不再发布的文件**会被删除。
 - **你自己放在相同路径的文件**会被跳过，除非运行 `wd2law install --force`。
