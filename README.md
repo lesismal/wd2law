@@ -29,7 +29,7 @@
 git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 ```
 
-The script builds the CLI with Go 1.22+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. `wd2law uninstall` removes only the files wd2law wrote. Hooks are opt-in: `wd2law install --agent claude --hooks` adds Claude Code hooks, and `wd2law install --git-hooks` (run inside a repo) adds a `Wd2law-Task` commit trailer and links each commit to the open session.
+The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. `wd2law uninstall` removes only the files wd2law wrote. Hooks are opt-in: `wd2law install --agent claude --hooks` adds Claude Code hooks, and `wd2law install --git-hooks` (run inside a repo) adds a `Wd2law-Task` commit trailer and links each commit to the open session.
 
 | agent | commands | skills |
 |---|---|---|

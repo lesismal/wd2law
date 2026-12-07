@@ -19,7 +19,7 @@ if command -v go >/dev/null 2>&1; then
   bin="$(go env GOBIN)"
   [ -n "$bin" ] || bin="$(go env GOPATH)/bin"
 else
-  echo "wd2law needs Go 1.22+ to build (https://go.dev/dl/); prebuilt binaries will be published with releases." >&2
+  echo "wd2law needs Go 1.25+ to build (https://go.dev/dl/); prebuilt binaries will be published with releases." >&2
   exit 1
 fi
 
