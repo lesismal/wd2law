@@ -14,6 +14,7 @@ import (
 var (
 	fakeAWS = "AKIA" + strings.Repeat("Q", 15) + "Z"
 	fakePW  = "Zx9#kLp2" + "Wq7!vB"
+	fakeURL = "postgres://admin" + ":s3cr3tPw9" + "@db.local/app"
 )
 
 func (h *harness) write(rel, body string) {
@@ -55,7 +56,7 @@ func TestSecurityScan(t *testing.T) {
 
 	h.write("config/dev.env", "AWS_KEY="+fakeAWS+"\n"+`password = "`+fakePW+`"`+"\n"+`ok = "hunter2"`+"\n"+
 		`placeholder: "your_api_key_here"`+"\n"+`token = "`+fakePW+`x" # wd2law:allow`+"\n")
-	h.write(".wd2law/handoff-note.md", "db postgres://admin:s3cr3tPw9@db.local/app\n")
+	h.write(".wd2law/handoff-note.md", "db "+fakeURL+"\n")
 	h.write(".wd2law/local/ignored.txt", "AWS_KEY="+fakeAWS+"\n")
 
 	r, code := h.secJSON("2026-12-01T10:01")
