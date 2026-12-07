@@ -27,6 +27,7 @@ The project is found by walking up from the current directory to the nearest `.w
   usage/YYYY-MM.jsonl          token usage, appended by everyone
   rules/project.md             project rules (synced into CLAUDE.md / AGENTS.md / GEMINI.md)
   reports/                     generated reports       (git-ignored)
+  reports/security/latest.*    last `wd2law security` report (git-ignored)
   .gitattributes               *.jsonl merge=union (git merges appended logs line by line)
   local/state.json             this checkout's current and past sessions (git-ignored)
   local/usage-cursor.json      what this checkout has already counted (git-ignored)
@@ -105,9 +106,17 @@ Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; de
 
 The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific environment variables (Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Hermes, pi, DeepSeek Harness). Agent names are normalized (`claude` → `claude-code`, `deepseek-harness` → `dsh`, …), so one agent is one member. Agents get ids `agent:<name>` and are counted separately in reports.
 
+## Security scan
+
+`wd2law security [--ms M] [--no-secrets] [--no-deps] [--dry-run] [--json]`:
+- Secrets: the files git tracks plus untracked files it does not ignore (a directory walk without git), `.wd2law/` included, except `local/` and `reports/`; binary files and files over 2 MiB are skipped. Rules: S01 private-key, S02 aws-access-key, S03 github-token, S04 slack-token, S05 ai-api-key, S06 google-api-key, S07 stripe-live-key, S08 jwt, S09 secret-assignment, S10 url-credentials. S09 and S10 skip placeholders, and S09 skips low-entropy values. A line containing `wd2law:allow` is skipped. Output and records show only a redacted preview, never the value.
+- Dependencies: `conventions.security` is a command to run (`off` disables the step). Without it, scanners are picked by project files: `go.mod` → govulncheck, npm/pnpm/yarn lock files → `audit`, `requirements.txt`/`pyproject.toml` → pip-audit, `Cargo.lock` → cargo audit, `Gemfile.lock` → bundle-audit. A scanner that is not installed is skipped. A non-zero exit gives one V01 vulnerable-dependency finding per advisory id (GO-, GHSA-, CVE-, RUSTSEC-, PYSEC-). A non-zero exit with no advisory id is a scanner error. The timeout is `conventions.verify_timeout`.
+- Each finding has a fingerprint (rule, file and value, or scanner and advisory) that a line move does not change. Its fix task carries the ref `sec:<fingerprint>`. A finding with no task is `new`. One whose task is open is `open`, and one whose task was dropped is `accepted`. One whose task is done but that is found again is `regressed`. Each `new` or `regressed` finding gets a todo task with acceptance criteria and a `security.finding` event. The task goes in `--ms`, else `conventions.security_ms`, else the first active milestone, else the first planned one. If there is none, a "Security" milestone is created. Every run writes `reports/security/latest.md` and `latest.json` and logs a `security.scan` event. It also lists open fix tasks whose finding is gone. `--dry-run` writes nothing.
+- Exit code 1 when any finding is not `accepted`, or a scanner failed. Rule ids are stable, and new rules get new ids.
+
 ## Events
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`. Reports derive contributions from events and session durations. Events imported from history carry their own time (see History).
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`. Reports derive contributions from events and session durations. Events imported from history carry their own time (see History).
 
 ## Token usage
 

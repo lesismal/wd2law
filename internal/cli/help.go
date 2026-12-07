@@ -31,6 +31,7 @@ var usageZh = map[string]string{
 	"uninstall": "[--agent a,b] [--project] [--git-hooks]   只移除 wd2law 安装的文件和 hooks",
 	"hook":      "session-start | pre-compact | stop | post-commit | prepare-commit-msg <file> [source]   由 agent/git hook 调用（install --hooks / --git-hooks）；只输出 agent 需要看到的内容",
 	"doctor":    "[--fix] [--strict] [--json]   检查数据、规则块、安装和记录质量（L01–L07）",
+	"security":  "[--ms M] [--no-secrets] [--no-deps] [--dry-run] [--json]   扫描泄露的密钥（S01–S10）和有漏洞的依赖（V01）；写报告、记事件，每个新发现自动建修复任务",
 	"projects":  "[list] | add [DIR...] | scan DIR [--depth N] | remove NAME|PATH... | prune   本机已注册的项目（~/.wd2law/projects.json）",
 }
 

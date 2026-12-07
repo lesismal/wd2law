@@ -123,7 +123,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "projects", "hook"}
+var order = []string{"init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "security", "projects", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})

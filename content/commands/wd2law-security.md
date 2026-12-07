@@ -1,0 +1,4 @@
+---
+description: Scan for leaked secrets and vulnerable dependencies; each new finding becomes a fix task
+---
+Run `wd2law security`. It scans the repository's tracked and unignored files, `.wd2law/` included, for secrets (S01–S10), runs the dependency scanners it finds (or `conventions.security`), writes `.wd2law/reports/security/latest.md`, logs the scan, and adds a fix task per new finding. Show the user the findings and the tasks created. Never print a secret's value. For a leaked credential, tell the user it must be revoked or rotated, since it is already in git history; removing it from the file is not enough. A false positive is marked by adding `wd2law:allow` on that line; an accepted risk by dropping its task (`wd2law task set ID --status dropped`). A scanner reported as skipped is not installed: name it and how to install it. $ARGUMENTS

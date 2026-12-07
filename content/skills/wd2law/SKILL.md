@@ -21,7 +21,7 @@ Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law se
 | history | `wd2law log -n 20 [--id X]` |
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
 | report / slides | `wd2law report` (see the wd2law-report skill) |
-| installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `doctor` (✗ problems, ⚠ L01–L07 record quality) |
+| installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `doctor` (✗ problems, ⚠ L01–L07 record quality), `security` (secrets S01–S10, dependency scanners V01; a fix task per new finding, `wd2law:allow` marks a false positive) |
 
 Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).
 

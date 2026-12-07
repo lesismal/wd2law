@@ -76,7 +76,7 @@ In your agent, inside a repo:
 | `/wd2law-projects` | every project registered on this machine: progress, milestone, sessions, tokens, last activity |
 | `/wd2law-tokens` | token usage by person, agent, model, module, milestone, task or day |
 | `/wd2law-log` | event history: what changed, who, when |
-| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-rules`, `/wd2law-install` | review, ADRs, upkeep, installing or removing agent files |
+| `/wd2law-review`, `/wd2law-decide`, `/wd2law-clean`, `/wd2law-doctor`, `/wd2law-security`, `/wd2law-rules`, `/wd2law-install` | review, ADRs, upkeep, security scans, installing or removing agent files |
 
 The CLI works on its own too:
 
@@ -92,6 +92,7 @@ wd2law done -m "orders shipped" --check all   # runs build/test when conventions
 wd2law task adopt --untracked --ms M0 "Hotfixes"   # record commits made outside any session
 wd2law task set M0-T02 --budget 2M             # warn at 80% / 100% of a token budget
 wd2law doctor --strict                         # record-quality checks fail CI too
+wd2law security                                # secrets + dependency scanners; a fix task per new finding
 wd2law save --push
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open

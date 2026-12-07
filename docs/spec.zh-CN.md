@@ -27,6 +27,7 @@
   usage/YYYY-MM.jsonl          token 用量，所有人追加
   rules/project.md             项目规则（同步到 CLAUDE.md / AGENTS.md / GEMINI.md）
   reports/                     生成的报告             （git-ignored）
+  reports/security/latest.*    最近一次 `wd2law security` 报告（git-ignored）
   .gitattributes               *.jsonl merge=union（git 按行合并追加的日志）
   local/state.json             本工作目录当前和曾经的 session（git-ignored）
   local/usage-cursor.json      本工作目录已统计到的位置（git-ignored）
@@ -104,9 +105,17 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 
 agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环境变量（Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Hermes、pi、DeepSeek Harness）。agent 名称会归一（`claude` → `claude-code`、`deepseek-harness` → `dsh` 等），同一个 agent 只算一个成员。agent 的 id 为 `agent:<name>`，在报告中单独统计。
 
+## 安全扫描
+
+`wd2law security [--ms M] [--no-secrets] [--no-deps] [--dry-run] [--json]`：
+- 密钥：扫描 git 跟踪的文件，以及未跟踪但没有被忽略的文件（没有 git 时遍历目录）。包括 `.wd2law/`，但不包括 `local/` 和 `reports/`；跳过二进制文件和超过 2 MiB 的文件。规则：S01 private-key、S02 aws-access-key、S03 github-token、S04 slack-token、S05 ai-api-key、S06 google-api-key、S07 stripe-live-key、S08 jwt、S09 secret-assignment、S10 url-credentials。S09 和 S10 跳过占位符，S09 还跳过低熵值。含 `wd2law:allow` 的行不检查。输出和记录只显示脱敏预览，不显示值本身。
+- 依赖：`conventions.security` 是要运行的命令（设为 `off` 时跳过这一步）。没有设置时按项目文件选择扫描器：`go.mod` → govulncheck；npm/pnpm/yarn 锁文件 → `audit`；`requirements.txt`/`pyproject.toml` → pip-audit；`Cargo.lock` → cargo audit；`Gemfile.lock` → bundle-audit。未安装的扫描器会被跳过。扫描器以非零码退出时，每个公告 id（GO-、GHSA-、CVE-、RUSTSEC-、PYSEC-）算一个 V01 vulnerable-dependency 发现。非零退出但没有公告 id，算扫描器错误。超时时间取 `conventions.verify_timeout`。
+- 每个发现有一个指纹（规则、文件和值；或扫描器和公告 id），所在行移动后指纹不变。修复任务带 `sec:<指纹>` 引用。没有任务的发现为 `new`；任务未结束时为 `open`；任务已 dropped 时为 `accepted`；任务已 done 但又出现时为 `regressed`。每个 `new` 或 `regressed` 发现都会新建一个带验收标准的 todo 任务，并记录一条 `security.finding` 事件。任务放进 `--ms` 指定的里程碑；没有指定时依次用 `conventions.security_ms`、第一个 active 里程碑、第一个 planned 里程碑；都没有时新建“安全”里程碑。每次运行都写 `reports/security/latest.md` 和 `latest.json`，记录一条 `security.scan` 事件，并列出发现已消失但仍未结束的修复任务。`--dry-run` 不写任何内容。
+- 有任何不是 `accepted` 的发现，或有扫描器失败时，退出码为 1。规则 id 保持稳定，新规则使用新 id。
+
 ## 事件
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`。报告根据事件和 session 时长计算贡献。从历史导入的事件带有它们自己的时间（见“历史”）。
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`。报告根据事件和 session 时长计算贡献。从历史导入的事件带有它们自己的时间（见“历史”）。
 
 ## Token 用量
 

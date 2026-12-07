@@ -76,7 +76,7 @@ cd wd2law && git pull && sh install.sh
 | `/wd2law-projects` | 本机注册的所有项目：进度、里程碑、会话、token、最近活动 |
 | `/wd2law-tokens` | 按人、agent、模型、模块、里程碑、任务或天统计 token 用量 |
 | `/wd2law-log` | 事件历史：改了什么、谁、何时 |
-| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-rules`、`/wd2law-install` | 评审、ADR、日常维护、安装或移除 agent 文件 |
+| `/wd2law-review`、`/wd2law-decide`、`/wd2law-clean`、`/wd2law-doctor`、`/wd2law-security`、`/wd2law-rules`、`/wd2law-install` | 评审、ADR、日常维护、安全扫描、安装或移除 agent 文件 |
 
 CLI 也可以单独使用：
 
@@ -92,6 +92,7 @@ wd2law done -m "orders shipped" --check all   # conventions.verify 开启时先�
 wd2law task adopt --untracked --ms M0 "Hotfixes"   # 补录 session 之外的提交
 wd2law task set M0-T02 --budget 2M             # token 预算，用到 80% / 100% 时提醒
 wd2law doctor --strict                         # 记录质量警告也让 CI 失败
+wd2law security                                # 密钥 + 依赖漏洞扫描；每个新发现建一个修复任务
 wd2law save --push
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
