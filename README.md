@@ -60,6 +60,18 @@ Two kinds of files are not refreshed by the installer, so update them yourself:
 
 ## Use
 
+Day to day you need seven commands (`wd2law help`); everything else is in `wd2law help all`:
+
+```bash
+wd2law                       # where you are and what is next
+wd2law start [task]          # start working; no task = the next ready one
+wd2law note "progress"       # record progress
+wd2law done ["summary"]      # verify and finish the task, save the handoff, list cleanup
+wd2law save ["note"]         # write the handoff and commit it; --all: every change, --proj: whole-project progress
+wd2law clean                 # archive closed and stale sessions, remove temp files
+wd2law status                # progress overview
+```
+
 In your agent, inside a repo:
 
 | command | what it does |
@@ -86,14 +98,18 @@ wd2law plan draft > plan.md                # existing repo: milestones per tag, 
 wd2law plan import --dry-run plan.md       # after editing: preview dates and owners, then import without --dry-run
 wd2law ms add "Core API" --due 2026-12-20 --owner alice
 wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
-wd2law session start M0-T01
-wd2law session checkpoint -m "handler + tests done" --next "wire auth;load test"
-wd2law done -m "orders shipped" --check all   # runs build/test when conventions.verify is on
+wd2law start M0-T01
+wd2law note "handler + tests done"
+wd2law session checkpoint -m "auth next" --next "wire auth;load test"   # full form: next steps, blockers
+wd2law done "orders shipped" --check all   # runs build/test when conventions.verify is on
 wd2law task adopt --untracked --ms M0 "Hotfixes"   # record commits made outside any session
 wd2law task set M0-T02 --budget 2M             # warn at 80% / 100% of a token budget
 wd2law doctor --strict                         # record-quality checks fail CI too
 wd2law security                                # secrets + dependency scanners; a fix task per new finding
 wd2law save --push
+wd2law save "release notes" --all          # commit every change in the repo with the handoff (was --code)
+wd2law save --proj                         # handoff with the whole project's progress
+wd2law save --proj-all                     # the same for every project registered on this machine
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
 wd2law status --all            # every registered project

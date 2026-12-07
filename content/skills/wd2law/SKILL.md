@@ -6,7 +6,7 @@ description: Project management through the wd2law CLI — roadmap, milestones, 
 
 State lives in `.wd2law/` and changes only through the `wd2law` CLI. Never read or edit those files directly: the CLI prints exactly what you need, compactly. Reply to the user in the project's language (`wd2law context` shows the project).
 
-Flow: `wd2law context` → `wd2law session start [task]` → work → `wd2law session checkpoint -m "..." --next "a;b"` → `wd2law done -m "..." --check all` (runs build/test when enabled; then do its cleanup list) → `wd2law save`.
+Flow: `wd2law` (the context) → `wd2law start [task]` → work → `wd2law note "progress"` → `wd2law done "summary" --check all` (runs build/test when enabled, then saves the handoff itself; do its cleanup list) → `wd2law save` only to save again or `--push`. These are short forms of `context`, `session start`, `session checkpoint -m`; the full commands keep every flag (`--next`, `--blocker`, `--steal`…), listed by `wd2law help all`.
 
 | need | command |
 |---|---|

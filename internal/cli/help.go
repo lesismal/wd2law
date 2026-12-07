@@ -12,6 +12,8 @@ import (
 // usageZh holds the Simplified Chinese help line of each command. Syntax is
 // identical to the English usage; only descriptions are translated.
 var usageZh = map[string]string{
+	"start":     "[<任务>...] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务（session start）",
+	"note":      "\"进展\"   记录当前 session 的进展（session checkpoint）",
 	"init":      "[--name N] [--type T] [--lang zh|en] [--tz ZONE] [--desc D] [--stack a,b] [--agents claude,codex,...] [--conv key=val]... [--detect] [--json]   初始化项目",
 	"context":   "[--json]   开始或继续工作所需的最小上下文",
 	"status":    "[--all] [--json]   进度概览",
@@ -19,8 +21,8 @@ var usageZh = map[string]string{
 	"task":      "add <M> \"<标题>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--budget 2M|$5] [--deps M1-T01] [--accept \"...\"]... | set <ID> [--status S] [同上参数] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next [--all] | adopt <提交|a..b|--untracked> --ms M \"<标题>\"   管理任务；adopt 为 session 外的提交补建已完成任务（负责人和时间取自提交）",
 	"plan":      "import <file|-> [--dry-run] | draft [--since REV|DATE] [--by tag|month] [--json]   import：从 Markdown 大纲批量创建里程碑和任务（见 wd2law skill）；draft：把 git 历史输出成大纲，修改后再导入",
 	"session":   "start [<任务>...] [-m 意图] [--steal] | checkpoint -m \"进展\" [--next a;b] [--blocker T] | resume <id> | pause | close [-m 总结] | list [--archived] | show [<id>]   工作会话",
-	"done":      "[<任务>] [-m 总结] [--check 1,2|all] [--no-verify --reason T] [--keep]   验证并完成任务，关闭并归档会话，输出清理清单",
-	"save":      "[-m 备注] [--code] [--push] [--no-commit]   写入 handoff.md 并提交 .wd2law/",
+	"done":      "[<任务>] [\"总结\"] [--check 1,2|all] [--no-verify --reason T] [--keep]   验证并完成任务，关闭并归档会话，保存交接（wd2law save），输出清理清单",
+	"save":      "[\"备注\"] [--all] [--proj] [--proj-all] [--push] [--no-commit]   写入 handoff.md 并提交 .wd2law/；--all：同时提交仓库里的所有改动；--proj：交接中加入整个项目的进度；--proj-all：对本机注册的每个项目执行 --proj",
 	"decide":    "\"<标题>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list   决策记录（ADR）",
 	"log":       "[-n 20] [--since D] [--id X] [--kind K] [--json]   事件历史",
 	"tokens":    "[sync] | [--by person,agent,model,module,ms,task,session,day,branch] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]   token 用量统计",
@@ -85,7 +87,39 @@ func usageOf(c command, zh bool) string {
 	return c.usage
 }
 
-func printUsage(w io.Writer, zh bool) {
+// dailyHelp is the short form of the daily commands, for the default help.
+var dailyHelp = map[string][2]string{
+	"":       {"where you are and what is next (wd2law context)", "当前在做什么、下一步（wd2law context）"},
+	"start":  {"[task] [\"intent\"]   start working; no task = the next ready one", "[任务] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务"},
+	"note":   {"\"progress\"   record progress", "\"进展\"   记录进展"},
+	"done":   {"[\"summary\"]   verify and finish the current task, then save", "[\"总结\"]   验证并完成当前任务，然后自动 save"},
+	"save":   {"[\"note\"] [--all] [--proj]   write the handoff and commit it; --all: every change too; --proj: whole-project progress", "[\"备注\"] [--all] [--proj]   写交接并提交；--all：连同所有改动；--proj：含整个项目的进度"},
+	"status": {"progress overview", "进度概览"},
+	"clean":  {"archive closed and stale sessions, remove temp files", "归档已关闭和过期的会话，删除临时文件"},
+}
+
+func printUsage(w io.Writer, zh, all bool) {
+	if !all {
+		if zh {
+			fmt.Fprintln(w, "wd2law — 面向 AI 编程 agent 的项目管理工具。日常命令（全部命令和参数见 wd2law help all）：")
+		} else {
+			fmt.Fprintln(w, "wd2law — project management for AI coding agents. Daily commands (every command and flag: wd2law help all):")
+		}
+		for _, name := range append([]string{""}, daily...) {
+			h := dailyHelp[name]
+			d := h[0]
+			if zh {
+				d = h[1]
+			}
+			fmt.Fprintf(w, "  %-15s %s\n", strings.TrimSpace("wd2law "+name), d)
+		}
+		if zh {
+			fmt.Fprintln(w, "\n以上只是常用命令。运行 wd2law help all 查看全部命令（里程碑、任务、计划、决策、报告、安装等）及其参数；wd2law <命令> -h 查看单个命令。")
+		} else {
+			fmt.Fprintln(w, "\nThese are only the daily commands. Run wd2law help all for every command (milestones, tasks, plans, decisions, reports, install…) and its flags; wd2law <command> -h for one command.")
+		}
+		return
+	}
 	if zh {
 		fmt.Fprintln(w, "wd2law — 面向 AI 编程 agent 的项目管理工具。用法：wd2law <命令> [参数] [--选项]")
 		fmt.Fprintln(w, "全局选项：-C <目录>  --agent <名称>  --json  --lang zh|en（帮助语言）")

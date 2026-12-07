@@ -60,6 +60,18 @@ cd wd2law && git pull && sh install.sh
 
 ## 使用
 
+日常只需要 7 个命令（`wd2law help`），其余命令见 `wd2law help all`：
+
+```bash
+wd2law                       # 当前在做什么、下一步
+wd2law start [任务]          # 开始工作；不指定任务则取下一个就绪任务
+wd2law note "进展"           # 记录进展
+wd2law done ["总结"]         # 验证并完成任务，保存交接，列出清理项
+wd2law save ["备注"]         # 写交接并提交；--all：连同所有改动；--proj：含整个项目的进度
+wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
+wd2law status                # 进度概览
+```
+
 在仓库内，于你的 agent 中：
 
 | 命令 | 作用 |
@@ -86,14 +98,18 @@ wd2law plan draft > plan.md                # 已有仓库：从 git 生成大纲
 wd2law plan import --dry-run plan.md       # 修改后预览日期和负责人，再去掉 --dry-run 导入
 wd2law ms add "Core API" --due 2026-12-20 --owner alice
 wd2law task add M0 "Order endpoint" --due 2026-12-10 --accept "POST /orders returns 201"
-wd2law session start M0-T01
-wd2law session checkpoint -m "handler + tests done" --next "wire auth;load test"
-wd2law done -m "orders shipped" --check all   # conventions.verify 开启时先跑 build/test
+wd2law start M0-T01
+wd2law note "handler + tests done"
+wd2law session checkpoint -m "auth next" --next "wire auth;load test"   # full form: next steps, blockers
+wd2law done "orders shipped" --check all   # conventions.verify 开启时先跑 build/test
 wd2law task adopt --untracked --ms M0 "Hotfixes"   # 补录 session 之外的提交
 wd2law task set M0-T02 --budget 2M             # token 预算，用到 80% / 100% 时提醒
 wd2law doctor --strict                         # 记录质量警告也让 CI 失败
 wd2law security                                # 密钥 + 依赖漏洞扫描；每个新发现建一个修复任务
 wd2law save --push
+wd2law save "发布说明" --all              # 连同仓库里的所有改动一起提交（原 --code）
+wd2law save --proj                         # 交接中包含整个项目的进度
+wd2law save --proj-all                     # 对本机注册的每个项目都这样做
 wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
 wd2law status --all            # 所有已注册的项目

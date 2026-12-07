@@ -63,7 +63,7 @@ var boolFlags = map[string]bool{
 	"json": true, "all": true, "yes": true, "force": true, "detect": true, "code": true,
 	"push": true, "archived": true, "dry-run": true, "help": true, "h": true, "keep": true,
 	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
-	"strict": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
+	"strict": true, "proj": true, "proj-all": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).
@@ -123,7 +123,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "security", "projects", "hook"}
+var order = []string{"start", "note", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "doctor", "security", "projects", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})
@@ -131,13 +131,23 @@ func reg(name, usage string, run func(e *Env) error) {
 
 // Main runs the CLI and returns an exit code.
 func Main(argv []string, out, errw io.Writer) int {
-	if len(argv) == 0 || argv[0] == "help" || argv[0] == "-h" || argv[0] == "--help" {
-		var rest []string
-		if len(argv) > 0 {
-			rest = argv[1:]
-		}
-		printUsage(out, helpZh(Parse(rest)))
+	if len(argv) > 0 && (argv[0] == "help" || argv[0] == "-h" || argv[0] == "--help") {
+		rest := Parse(argv[1:])
+		printUsage(out, helpZh(rest), len(rest.Pos) > 0 && rest.Pos[0] == "all" || rest.Bool("all"))
 		return 0
+	}
+	if len(argv) == 0 || (strings.HasPrefix(argv[0], "-") && argv[0] != "-v" && argv[0] != "--version") {
+		// bare `wd2law`: the context inside a project, the help outside one
+		args := Parse(argv)
+		dir := args.Str("dir")
+		if dir == "" {
+			dir, _ = os.Getwd()
+		}
+		if _, err := store.Find(dir); err != nil {
+			printUsage(out, helpZh(args), false)
+			return 0
+		}
+		argv = append([]string{"context"}, argv...)
 	}
 	if argv[0] == "version" || argv[0] == "--version" || argv[0] == "-v" {
 		fmt.Fprintln(out, "wd2law", Version)
@@ -168,7 +178,7 @@ func Main(argv []string, out, errw io.Writer) int {
 		}
 	}
 	fmt.Fprintf(errw, "wd2law: unknown command %q\n", name)
-	printUsage(errw, helpZh(args))
+	printUsage(errw, helpZh(args), false)
 	return 2
 }
 

@@ -255,14 +255,14 @@ func rulesBlock(s *store.Store) string {
 	var b strings.Builder
 	if zh {
 		b.WriteString("## wd2law 项目管理\n")
-		b.WriteString("- 项目状态在 `.wd2law/`，只通过 `wd2law` CLI 修改，不要整体读取；开始或继续工作先运行 `wd2law context`。\n")
-		b.WriteString("- 在 session 中做任务：`wd2law session start <任务>`；暂停或上下文很长时 `wd2law session checkpoint -m \"进展\" --next \"下一步\"`。\n")
+		b.WriteString("- 项目状态在 `.wd2law/`，只通过 `wd2law` CLI 修改，不要整体读取；开始或继续工作先运行 `wd2law`。\n")
+		b.WriteString("- 开始任务 `wd2law start [任务]`；暂停或上下文很长时 `wd2law note \"进展\"`。\n")
 		b.WriteString("- 任务完成用 `wd2law done` 并按其输出清理；交接用 `wd2law save`。命令详见 `wd2law` skill。\n")
 		b.WriteString("\n### 项目规则\n")
 	} else {
 		b.WriteString("## wd2law project management\n")
-		b.WriteString("- Project state is in `.wd2law/`; change it only via the `wd2law` CLI and never read it wholesale. Start or resume work with `wd2law context`.\n")
-		b.WriteString("- Work on tasks inside a session: `wd2law session start <task>`; before pausing or when context is long: `wd2law session checkpoint -m \"progress\" --next \"next step\"`.\n")
+		b.WriteString("- Project state is in `.wd2law/`; change it only via the `wd2law` CLI and never read it wholesale. Start or resume work with `wd2law`.\n")
+		b.WriteString("- Start a task: `wd2law start [task]`; before pausing or when context is long: `wd2law note \"progress\"`.\n")
 		b.WriteString("- Finished task: `wd2law done`, then clean up what it lists; hand off: `wd2law save`. Details: the `wd2law` skill.\n")
 		b.WriteString("\n### Project rules\n")
 	}

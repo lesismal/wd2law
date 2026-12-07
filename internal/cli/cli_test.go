@@ -377,21 +377,27 @@ func TestHelpZh(t *testing.T) {
 		}
 		return out.String()
 	}
-	if out := help("-h"); !strings.Contains(out, "Usage:") {
-		t.Fatalf("default help not English: %s", out)
+	if out := help("-h"); !strings.Contains(out, "Daily commands") || !strings.Contains(out, "wd2law help all for every command") || strings.Contains(out, "tokens") {
+		t.Fatalf("default help not the short English one: %s", out)
 	}
-	if out := help("-h", "--lang", "zh"); !strings.Contains(out, "用法") || !strings.Contains(out, "进度概览") {
+	if out := help("help", "all"); !strings.Contains(out, "Usage:") || !strings.Contains(out, "tokens") {
+		t.Fatalf("help all: %s", out)
+	}
+	if out := help(); !strings.Contains(out, "Daily commands") {
+		t.Fatalf("bare wd2law outside a project shows help: %s", out)
+	}
+	if out := help("-h", "--lang", "zh"); !strings.Contains(out, "日常命令") || !strings.Contains(out, "进度概览") {
 		t.Fatalf("--lang zh: %s", out)
 	}
 	if out := help("done", "--help", "--lang", "zh-CN"); !strings.Contains(out, "完成任务") {
 		t.Fatalf("command help zh: %s", out)
 	}
 	t.Setenv("LANG", "zh_CN.UTF-8")
-	if out := help("help"); !strings.Contains(out, "用法") {
+	if out := help("help", "all"); !strings.Contains(out, "用法") {
 		t.Fatalf("LANG zh: %s", out)
 	}
 	t.Setenv("WD2LAW_LANG", "en")
-	if out := help("help"); !strings.Contains(out, "Usage:") {
+	if out := help("help", "all"); !strings.Contains(out, "Usage:") {
 		t.Fatalf("WD2LAW_LANG overrides LANG: %s", out)
 	}
 	for _, c := range commands {
@@ -403,6 +409,88 @@ func TestHelpZh(t *testing.T) {
 		if isZh(v) != want {
 			t.Errorf("isZh(%q) = %v", v, !want)
 		}
+	}
+}
+
+func TestDailyCommands(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	if err := os.WriteFile(filepath.Join(h.root, "plan.md"), []byte(outline), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-01T09:05", "plan", "import", filepath.Join(h.root, "plan.md"))
+
+	// an old session left open on another task goes stale
+	h.run("2026-12-01T09:10", "start", "M0-T02", "old try")
+	h.run("2026-12-01T09:11", "session", "pause")
+
+	if out := h.run("2026-12-20T10:00", "start"); !strings.Contains(out, "M0-T01") {
+		t.Fatalf("start picks the next ready task: %s", out)
+	}
+	h.fail("2026-12-20T10:01", "note")
+	h.run("2026-12-20T10:30", "note", "draft", "written")
+	if out := h.run("2026-12-20T10:31"); !strings.Contains(out, "draft written") {
+		t.Fatalf("bare wd2law shows the context: %s", out)
+	}
+	out := h.run("2026-12-20T11:00", "done", "spec merged", "--check", "all")
+	if !strings.Contains(out, "✓ M0-T01") || strings.Contains(out, "cleaned") {
+		t.Fatalf("done finishes the task and leaves cleaning to clean: %s", out)
+	}
+	s := h.store()
+	if t1, _ := s.Task("M0-T01"); !strings.Contains(t1.Body, "spec merged") {
+		t.Fatalf("done summary not recorded: %q", t1.Body)
+	}
+	if b, _ := os.ReadFile(filepath.Join(h.root, ".wd2law", "handoff.md")); !strings.Contains(string(b), "spec merged") {
+		t.Fatalf("done did not save the handoff: %s", b)
+	}
+	if msg := h.git("log", "-1", "--format=%s"); !strings.Contains(msg, "wd2law: save — spec merged") {
+		t.Fatalf("done did not commit the handoff: %s", msg)
+	}
+	if xs, _ := s.Sessions(false); len(xs) != 1 {
+		t.Fatalf("done should leave the stale session for clean, got %d", len(xs))
+	}
+	if out := h.run("2026-12-20T11:01", "clean"); !strings.Contains(out, "1 item(s) cleaned") {
+		t.Fatalf("clean: %s", out)
+	}
+	h.run("2026-12-20T11:05", "save", "handing", "over", "--no-commit")
+	handoff := func() string {
+		b, _ := os.ReadFile(filepath.Join(h.root, ".wd2law", "handoff.md"))
+		return string(b)
+	}
+	if hb := handoff(); !strings.Contains(hb, "handing over") || strings.Contains(hb, "## Progress") {
+		t.Fatalf("plain save: %s", hb)
+	}
+
+	// --all commits every change, not only .wd2law/
+	if err := os.WriteFile(filepath.Join(h.root, "notes.md"), []byte("doc\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-20T11:10", "save", "docs")
+	if st := h.git("status", "--porcelain", "notes.md"); st == "" {
+		t.Fatal("save without --all committed notes.md")
+	}
+	h.run("2026-12-20T11:11", "save", "docs", "--all")
+	if st := h.git("status", "--porcelain", "notes.md"); st != "" {
+		t.Fatalf("save --all left notes.md: %s", st)
+	}
+
+	// --proj adds the project's progress
+	h.run("2026-12-20T11:15", "save", "--proj", "--no-commit")
+	if hb := handoff(); !strings.Contains(hb, "## Progress") || !strings.Contains(hb, "M0-T02") {
+		t.Fatalf("save --proj: %s", hb)
+	}
+
+	// --proj-all saves every registered project
+	h2 := t.TempDir()
+	if code := Main([]string{"init", "--lang", "en", "--name", "other", "-C", h2}, &bytes.Buffer{}, &bytes.Buffer{}); code != 0 {
+		t.Fatal("init other project failed")
+	}
+	out = h.run("2026-12-20T11:21", "save", "--proj-all", "--no-commit")
+	if !strings.Contains(out, "== other") || strings.Count(out, "handoff.md written") != 2 {
+		t.Fatalf("save --proj-all: %s", out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(h2, ".wd2law", "handoff.md")); !strings.Contains(string(b), "## Progress") {
+		t.Fatalf("other project handoff: %s", b)
 	}
 }
 

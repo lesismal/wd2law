@@ -9,13 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lesismal/wd2law/internal/report"
 	"github.com/lesismal/wd2law/internal/store"
 )
 
 func init() {
 	reg("session", "start [<task>...] [-m intent] [--steal] | checkpoint -m \"progress\" [--next a;b] [--blocker T] | resume <id> | pause | close [-m summary] | list [--archived] | show [<id>]", cmdSession)
-	reg("done", "[<task>] [-m summary] [--check 1,2|all] [--no-verify --reason T] [--keep]   verify, finish task, close + archive session, print cleanup list", cmdDone)
-	reg("save", "[-m note] [--code] [--push] [--no-commit]   write handoff.md and commit .wd2law/", cmdSave)
+	reg("done", "[<task>] [\"summary\"] [--check 1,2|all] [--no-verify --reason T] [--keep]   verify, finish task, close + archive session, save the handoff (wd2law save), print cleanup list", cmdDone)
+	reg("save", "[\"note\"] [--all] [--proj] [--proj-all] [--push] [--no-commit]   write handoff.md and commit .wd2law/; --all: commit every change in the repo too; --proj: add the whole project's progress; --proj-all: --proj in every project registered on this machine", cmdSave)
 	reg("clean", "[--days 14] [--dry-run]   archive stale sessions, prune local state", cmdClean)
 }
 
@@ -301,11 +302,15 @@ func cmdDone(e *Env) error {
 	if err != nil {
 		return err
 	}
+	posIDs, text := splitText(e.Args.Pos)
+	if text != "" {
+		e.Args.set("msg", text)
+	}
 	a := e.Args
 	x, _ := e.currentSession(s, "")
 	var ids []string
-	if len(a.Pos) > 0 {
-		ids = upper(append([]string{}, a.Pos...))
+	if len(posIDs) > 0 {
+		ids = upper(posIDs)
 	} else if x != nil {
 		ids = x.Tasks
 	}
@@ -425,8 +430,19 @@ func cmdDone(e *Env) error {
 		}
 	}
 	writeOverview(s)
+	// save the handoff right away, so the finished work is shared without a separate `wd2law save`
+	flags := map[string][]string{}
+	if summary != "" {
+		flags["msg"] = []string{summary}
+	}
+	if v := a.Raw("agent"); len(v) > 0 {
+		flags["agent"] = v
+	}
+	if err := cmdSave(&Env{Out: e.Out, Err: e.Err, Dir: e.Dir, Args: Args{flags: flags}}); err != nil {
+		return fmt.Errorf("%s: %w", e.t("task finished, but save failed (run `wd2law save` again)", "任务已完成，但 save 失败（请重新运行 `wd2law save`）"), err)
+	}
 	// cleanup checklist for the agent: things only it can judge
-	e.printf("%s\n", e.t("cleanup (do what applies, then `wd2law save`):", "收尾清理（按需执行，然后 `wd2law save`）："))
+	e.printf("%s\n", e.t("cleanup (do what applies; commit what is left, or `wd2law save --all`):", "收尾清理（按需执行；剩下的改动自行提交，或 `wd2law save --all`）："))
 	if out := gitStatusShort(s.Root); out != "" {
 		e.printf("- %s\n", e.t("uncommitted changes: review and commit them", "有未提交改动：检查并提交"))
 	}
@@ -462,6 +478,9 @@ type handoff struct {
 }
 
 func cmdSave(e *Env) error {
+	if e.Args.Bool("proj-all") {
+		return saveAllProjects(e)
+	}
 	s, err := e.open()
 	if err != nil {
 		return err
@@ -470,6 +489,9 @@ func cmdSave(e *Env) error {
 	autoSync(s)
 	h := handoff{CreatedAt: store.NowStr(), CreatedBy: s.MemberID(), Actor: s.Who.Actor(),
 		Branch: s.Who.Branch, Commit: git(s.Root, "rev-parse", "--short", "HEAD"), Note: a.Str("msg")}
+	if h.Note == "" {
+		h.Note = strings.TrimSpace(strings.Join(a.Pos, " "))
+	}
 	var b strings.Builder
 	xs, _ := s.Sessions(false)
 	for _, x := range xs {
@@ -490,6 +512,15 @@ func cmdSave(e *Env) error {
 	if t := nextTask(s); t != nil {
 		fmt.Fprintf(&b, "Next todo: %s %s\n", t.ID, t.Title)
 	}
+	if a.Bool("proj") {
+		d, err := report.Compute(s, report.Filter{})
+		if err != nil {
+			return err
+		}
+		var p strings.Builder
+		printStatus(&Env{Out: &p, Err: e.Err, Dir: e.Dir, Args: e.Args, zh: e.zh}, d)
+		fmt.Fprintf(&b, "\n## Progress\n\n```\n%s```\n", p.String())
+	}
 	if err := store.WriteDoc(s.Path("handoff.md"), h, b.String()); err != nil {
 		return err
 	}
@@ -503,6 +534,8 @@ func cmdSave(e *Env) error {
 		e.printf("%s\n", e.t("not a git repository: nothing committed", "不是 git 仓库：未提交"))
 		return nil
 	}
+	// --all (formerly --code) commits every change in the repo
+	everything := a.Bool("all") || a.Bool("code")
 	var paths []string
 	forced := false // .wd2law already staged with -f
 	if ignored(s.Root, filepath.Join(store.DirName, "project.yaml")) {
@@ -525,14 +558,14 @@ func cmdSave(e *Env) error {
 			paths = append(paths, f)
 		}
 	}
-	if a.Bool("code") {
+	if everything {
 		paths = []string{"-A"}
 	}
 	if len(paths) == 0 {
 		return nil
 	}
 	add := paths
-	if forced && !a.Bool("code") {
+	if forced && !everything {
 		add = paths[1:]
 	}
 	if len(add) > 0 {
@@ -549,7 +582,7 @@ func cmdSave(e *Env) error {
 		}
 		msg += fmt.Sprintf("\n\nby %s (%s)%s", h.CreatedBy, h.Actor, onBranch(h.Branch))
 		commitArgs := []string{"commit", "-m", msg}
-		if !a.Bool("code") {
+		if !everything {
 			commitArgs = append(commitArgs, "--")
 			commitArgs = append(commitArgs, paths...)
 		}
@@ -582,6 +615,36 @@ func runGit(root string, args ...string) (string, error) {
 	return strings.TrimSpace(string(b)), err
 }
 
+// saveAllProjects runs `save --proj` (--proj-all) in every project registered on this
+// machine. It goes on past a failing project and reports the failures at the end.
+func saveAllProjects(e *Env) error {
+	reg := store.Registry()
+	if len(reg) == 0 {
+		e.printf("%s\n", e.t("no registered projects", "没有已注册的项目"))
+		return nil
+	}
+	var failed []string
+	for _, r := range reg {
+		flags := map[string][]string{}
+		for k, v := range e.Args.flags {
+			if k != "proj-all" && k != "dir" {
+				flags[k] = v
+			}
+		}
+		flags["proj"] = []string{}
+		e.printf("== %s (%s)\n", r.Name, r.Root)
+		sub := &Env{Out: e.Out, Err: e.Err, Dir: r.Root, Args: Args{Pos: e.Args.Pos, flags: flags}}
+		if err := cmdSave(sub); err != nil {
+			fmt.Fprintf(e.Err, "wd2law: %s: %v\n", r.Name, err)
+			failed = append(failed, r.Name)
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("save failed in %d of %d projects: %s", len(failed), len(reg), strings.Join(failed, ", "))
+	}
+	return nil
+}
+
 func cmdClean(e *Env) error {
 	s, err := e.open()
 	if err != nil {
@@ -592,11 +655,25 @@ func cmdClean(e *Env) error {
 		fmt.Sscan(v, &daysN)
 	}
 	dry := e.Args.Bool("dry-run")
-	xs, err := s.Sessions(false)
+	n, err := cleanStale(e, s, daysN, dry)
 	if err != nil {
 		return err
 	}
-	cut := store.Now().Add(-time.Duration(daysN) * 24 * time.Hour)
+	if !dry {
+		writeOverview(s)
+	}
+	e.printf("%d %s\n", n, e.t("item(s) cleaned", "项已清理"))
+	return nil
+}
+
+// cleanStale archives closed sessions and ones idle for more than days, and
+// removes leftover .tmp files. It returns how many items it handled.
+func cleanStale(e *Env, s *store.Store, days int, dry bool) (int, error) {
+	xs, err := s.Sessions(false)
+	if err != nil {
+		return 0, err
+	}
+	cut := store.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	n := 0
 	for _, x := range xs {
 		t, ok := store.ParseTime(x.UpdatedAt)
@@ -611,10 +688,10 @@ func cmdClean(e *Env) error {
 		}
 		if x.Status != store.SessClosed {
 			if err := closeSession(s, x, "auto-archived by wd2law clean (stale)", true); err != nil {
-				return err
+				return n, err
 			}
 		} else if err := s.ArchiveSession(x); err != nil {
-			return err
+			return n, err
 		}
 	}
 	tmps, _ := filepath.Glob(s.Path("*", "*.tmp"))
@@ -624,9 +701,5 @@ func cmdClean(e *Env) error {
 		}
 		n++
 	}
-	if !dry {
-		writeOverview(s)
-	}
-	e.printf("%d %s\n", n, e.t("item(s) cleaned", "项已清理"))
-	return nil
+	return n, nil
 }
