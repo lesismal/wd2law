@@ -10,7 +10,7 @@ import (
 )
 
 // Dimensions understood by Group.
-var Dimensions = []string{"person", "agent", "model", "module", "ms", "task", "session", "day", "branch"}
+var Dimensions = []string{"person", "agent", "model", "module", "ms", "task", "session", "day", "branch", "team", "role"}
 
 // Row is usage summed over one value of a dimension.
 type Row struct {
@@ -117,6 +117,10 @@ func Group(recs []Record, dim string, pricing map[string]store.Price) []Row {
 			add(r.Ms, r, 1)
 		case "session":
 			add(r.Session, r, 1)
+		case "team":
+			add(dash(r.Team), r, 1)
+		case "role":
+			add(dash(r.Role), r, 1)
 		case "branch":
 			add(r.Branch, r, 1)
 		case "day":
@@ -176,4 +180,12 @@ func Human(n int64) string {
 	}
 	s := strconv.FormatFloat(f, 'f', prec, 64)
 	return strings.TrimSuffix(s, ".0") + unit
+}
+
+// dash stands in for an empty key.
+func dash(v string) string {
+	if v == "" {
+		return "-"
+	}
+	return v
 }

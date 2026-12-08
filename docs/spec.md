@@ -22,6 +22,7 @@ The project is found by walking up from the current directory to the nearest `.w
   sessions/active/<S>.md       open / paused session
   sessions/archive/YYYY-MM/    closed sessions
   decisions/D<nnn>-<slug>.md   ADR
+  teams/TM<n>.md               team (wd2law team), written by its lead
   handoff.md                   last handoff (wd2law save)
   events/YYYY-MM.jsonl         append-only event log
   usage/YYYY-MM.jsonl          token usage, appended by everyone
@@ -31,6 +32,7 @@ The project is found by walking up from the current directory to the nearest `.w
   .gitattributes               *.jsonl merge=union (git merges appended logs line by line)
   local/state.json             this checkout's current and past sessions (git-ignored)
   local/usage-cursor.json      what this checkout has already counted (git-ignored)
+  local/{sessions,events,usage}/  a team member's own records, until its lead imports them (git-ignored)
 ```
 
 One record per file and monthly append-only logs keep git merges between collaborators conflict-free. The logs are merged with git's union driver, and `wd2law` still tolerates conflict markers in them.
@@ -97,13 +99,14 @@ Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <mem
 
 ## IDs
 
-Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>` (the start time, moved on a second while another worktree of the repository has used it; the ids used are kept in `<git common dir>/wd2law/sessions.json`); decisions `D001, …`.
+Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>` (the start time, moved on a second while another worktree of the repository has used it; the ids used are kept in `<git common dir>/wd2law/sessions.json`); decisions `D001, …`; teams `TM1, …`; team members `dev1`, `rev1`, `qa1`, … (unique within a team).
 
 ## State machines
 
 - milestone: `planned → active → done | dropped` — automatic: first task started → active; all tasks done/dropped → done; a task reopened → active.
 - task: `todo → doing → review → done`, plus `blocked`, `dropped`. Entering doing stamps `started_at` and defaults owner/assignee to the actor's human; done stamps `finished_at` and `actual`.
 - session: `open ⇄ paused → closed → archived`. One current session per checkout.
+- team: `running → closed`. A task in a team moves through the pipeline's stages, then `merge` (waiting for the lead) and `done` (merged); a later stage, or a failed merge, sends it back to the first stage.
 - decision: `proposed → accepted → superseded`.
 
 ## People and actors
@@ -125,7 +128,7 @@ The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific e
 
 ## Events
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`. Reports derive contributions from events and session durations. Events imported from history carry their own time (see History).
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`, `team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close` (`meta.team`, `meta.member`; members' are written by the lead with the member's time and actor). Reports derive contributions from events and session durations. Events imported from history carry their own time (see History).
 
 ## Token usage
 
@@ -149,6 +152,18 @@ Attribution:
 - **module**: files touched in the same user turn, mapped through `project.yaml` `modules: {name: [globs]}`. Otherwise the folder is used: the top-level folder, or two levels under `internal/`, `pkg/`, `cmd/`, `src/`, `apps/`, `packages/` and similar. Usage is split evenly over the modules in a turn. Turns without files are recorded as `-` (unattributed).
 
 Cost: optional `pricing: {<model prefix>: {in, out, cache_read, cache_write}}` in USD per million tokens. wd2law ships no default prices.
+
+## Teams
+
+`wd2law team [M|task...] ["goal"]` starts a team; the current session becomes its lead (session `role: lead`). Members are sessions in their own git worktrees (`conventions.team_worktrees`, default `../<repo>-team/TM<n>-<member>`), each on its own branch `team/TM<n>/<member>` between tasks and on `team/TM<n>/<task>` while working on a task.
+
+- Record `teams/TM<n>.md`: common fields plus `lead` (session), `mode` (`team` | `router`), `pipeline`, `branch` (integration branch), `scope`, `auto`, `members: [{id, role, agent, model, launch: self|host, branch, worktree, sessions, status}]`; the body is the team's log, and on close its summary, tasks and messages.
+- Tasks get `stage` while a team runs them; sessions get `team`, `role`, `member`; token usage records get `team`, `role` (`wd2law tokens --by team,role`).
+- Live state: `<git common dir>/wd2law/teams/TM<n>/` — `team.json` (members, tasks with stage, owners per stage, branch, commits, notes; the activity log), `mail.jsonl`, `briefs/<member>.md`, `logs/<member>.log`. Every worktree of the repository sees it at once; changes are made under `shared.lock`. A team lives on one machine.
+- Single writer: only the lead's checkout writes `plans/`, `teams/`, `project.yaml`, `README.md` and `handoff.md`. In a member's checkout those writes are refused, and its sessions, events and usage go to its git-ignored `local/`. Members' activity reaches the lead's records whenever wd2law runs in the lead's checkout; the member's own records are imported when it is stopped or the team closes.
+- Launching: `team add` starts a member's agent in the background with `conventions.team_launch_<agent>` or `team_launch` (placeholders `{brief}`, `{dir}`, `{team}`, `{member}`, `{agent}`, `{model}`; built-in for claude-code and codex, without any permission bypass), in the worktree, with `WD2LAW_TEAM` and `WD2LAW_MEMBER` set, at most `conventions.team_max_parallel` (default 3) at once. A member is started again when work or a message reaches it and its agent is not running. `wd2law spawn` (launch `host`) leaves starting it to the lead's own agent.
+- Messages go to a member, `lead` or `@all`; with `conventions.team_cc` (default true) the lead gets a copy of messages between members.
+- `done` in a member's checkout ends its stage: clean tree, no `.wd2law/` change on the branch, commits ahead (first stage), acceptance confirmed (first stage), verify; then the task goes to the next stage's member or to `merge`. `team merge` merges with `--no-ff` in dependency order and verifies; on a conflict it aborts, on a failed verify it resets the integration branch to before that merge (`git reset --keep`), and either way the task goes back to its first stage with the reason. A merged task is done, with its commits and the merge commit.
 
 ## Time
 

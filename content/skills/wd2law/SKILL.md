@@ -6,6 +6,8 @@ description: Project management through the wd2law CLI — roadmap, milestones, 
 
 State lives in `.wd2law/` and changes only through the `wd2law` CLI. Never read or edit those files directly: the CLI prints exactly what you need, compactly. Reply to the user in the project's language (`wd2law context` shows the project).
 
+In a team (`wd2law` shows `team TM…` or `TM…/<member>`), the daily commands act for the team: see references/team.md.
+
 Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to pick up an open or paused session) → work → `wd2law note "progress"` → `wd2law done "summary" --check all` (runs build/test when enabled, then saves the handoff itself; do its cleanup list) → `wd2law save` only to save again or `--push`. These are short forms of `context`, `session start`, `session checkpoint -m`; the full commands keep every flag (`--next`, `--blocker`, `--steal`…), listed by `wd2law help all`.
 
 | need | command |
@@ -21,6 +23,7 @@ Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to 
 | history | `wd2law log -n 20 [--id X]` |
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
 | report / slides | `wd2law report` (see the wd2law-report skill) |
+| team of agents | `wd2law team [M\|task] ["goal"]` (this session leads), `team add <role> [--task ids]` (wd2law starts the member) or `wd2law spawn <role>` (your agent starts it), `team status`, `team msg`, `team inbox [--wait]`, `team merge`, `done` closes it — references/team.md |
 | installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `update [--dry-run] [--all]` (upgrade wd2law, refresh installs, migrate and refresh this project; when `wd2law` says the project needs it), `doctor` (✗ problems, ⚠ L01–L07 record quality), `security` (secrets S01–S10, dependency scanners V01; a fix task per new finding, `wd2law:allow` marks a false positive) |
 
 Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).
@@ -29,5 +32,6 @@ Read only when needed:
 - `references/planning.md` — splitting work, acceptance criteria, `plan import` format, joining midway (`plan draft`)
 - `references/session.md` — session lifecycle and cleanup rules
 - `references/handoff.md` — what a good checkpoint/handoff contains
+- `references/team.md` — leading a team, or working as a member (when `wd2law` shows a team)
 - `references/data.md` — file layout and fields (debugging only)
 - `commands/<name>.md` — when the user types `wd2law-<name>` and your agent has no slash command for it

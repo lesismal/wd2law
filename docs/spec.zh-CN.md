@@ -22,6 +22,7 @@
   sessions/active/<S>.md       进行中 / 已暂停的 session
   sessions/archive/YYYY-MM/    已关闭的 session
   decisions/D<nnn>-<slug>.md   ADR
+  teams/TM<n>.md               团队（wd2law team），只由主管写入
   handoff.md                   最近一次交接（wd2law save）
   events/YYYY-MM.jsonl         只追加的事件日志
   usage/YYYY-MM.jsonl          token 用量，所有人追加
@@ -31,6 +32,7 @@
   .gitattributes               *.jsonl merge=union（git 按行合并追加的日志）
   local/state.json             本工作目录当前和曾经的 session（git-ignored）
   local/usage-cursor.json      本工作目录已统计到的位置（git-ignored）
+  local/{sessions,events,usage}/  团队成员自己的记录，等主管导入（git-ignored）
 ```
 
 一个文件一条记录，加上按月只追加的日志，使协作者之间的 git 合并不会冲突。日志用 git 的 union 驱动合并，`wd2law` 也能容忍其中的冲突标记。
@@ -96,13 +98,14 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 
 ## ID
 
-里程碑 `M0, M1, …`；任务 `M1-T01, …`；session `S<yyyymmdd-hhmmss>`（开始时间；若同一仓库的其他 worktree 已用过，则顺延一秒，用过的 id 记在 `<git common dir>/wd2law/sessions.json`）；决策 `D001, …`。
+里程碑 `M0, M1, …`；任务 `M1-T01, …`；session `S<yyyymmdd-hhmmss>`（开始时间；若同一仓库的其他 worktree 已用过，则顺延一秒，用过的 id 记在 `<git common dir>/wd2law/sessions.json`）；决策 `D001, …`；团队 `TM1, …`；团队成员 `dev1`、`rev1`、`qa1`…（在团队内唯一）。
 
 ## 状态机
 
 - 里程碑：`planned → active → done | dropped` —— 自动流转：第一个任务开始 → active；所有任务 done/dropped → done；有任务重新打开 → active。
 - 任务：`todo → doing → review → done`，另有 `blocked`、`dropped`。进入 doing 时写入 `started_at`，owner/assignee 默认设为执行者对应的人；done 时写入 `finished_at` 和 `actual`。
 - session：`open ⇄ paused → closed → archived`。每个工作目录只有一个当前 session。
+- 团队：`running → closed`。团队中的任务依次经过流水线的各个阶段，然后是 `merge`（等待主管合并）和 `done`（已合并）；后续阶段或合并失败会把它退回第一个阶段。
 - 决策：`proposed → accepted → superseded`。
 
 ## 人员与执行者
@@ -124,7 +127,7 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 
 ## 事件
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`。报告根据事件和 session 时长计算贡献。从历史导入的事件带有它们自己的时间（见“历史”）。
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`、`team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close`（`meta.team`、`meta.member`；成员的事件由主管写入，保留成员的时间和 actor）。报告根据事件和 session 时长计算贡献。从历史导入的事件带有它们自己的时间（见“历史”）。
 
 ## Token 用量
 
@@ -148,6 +151,18 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 - **模块**：同一轮用户对话中涉及的文件，通过 `project.yaml` 的 `modules: {name: [globs]}` 映射。否则按目录归属：取顶层目录，或在 `internal/`、`pkg/`、`cmd/`、`src/`、`apps/`、`packages/` 等目录下取两级。一轮涉及多个模块时用量平均分摊。没有涉及文件的轮次记为 `-`（未归属）。
 
 成本：可选的 `pricing: {<model prefix>: {in, out, cache_read, cache_write}}`，单位为每百万 token 的美元价格。wd2law 不内置默认价格。
+
+## 团队
+
+`wd2law team [M|任务...] ["目标"]` 开始一个团队，当前 session 成为主管（session 的 `role: lead`）。成员是在各自 git worktree 中的 session（`conventions.team_worktrees`，默认 `../<仓库>-team/TM<n>-<成员>`）。成员在任务之间停在自己的分支 `team/TM<n>/<成员>`，做任务时在 `team/TM<n>/<任务>` 上。
+
+- 记录 `teams/TM<n>.md`：公共字段加上 `lead`（session）、`mode`（`team` | `router`）、`pipeline`、`branch`（集成分支）、`scope`、`auto`、`members: [{id, role, agent, model, launch: self|host, branch, worktree, sessions, status}]`；正文是团队日志，结束时写入总结、任务和消息。
+- 团队运行期间任务带 `stage`；session 带 `team`、`role`、`member`；token 用量记录带 `team`、`role`（`wd2law tokens --by team,role`）。
+- 实时状态：`<git common dir>/wd2law/teams/TM<n>/` —— `team.json`（成员；任务及其阶段、各阶段负责人、分支、提交、备注；活动日志）、`mail.jsonl`、`briefs/<成员>.md`、`logs/<成员>.log`。仓库的所有 worktree 都能立即看到，修改都在 `shared.lock` 内进行。团队只存在于一台机器上。
+- 单写者：只有主管的工作目录写 `plans/`、`teams/`、`project.yaml`、`README.md` 和 `handoff.md`。成员的工作目录拒绝这些写入，它的 session、事件和用量写在被 git 忽略的 `local/` 中。成员的活动在主管的工作目录运行 wd2law 时记入记录；成员自己的记录在它被停止或团队结束时导入。
+- 启动：`team add` 用 `conventions.team_launch_<agent>` 或 `team_launch`（占位符 `{brief}`、`{dir}`、`{team}`、`{member}`、`{agent}`、`{model}`；claude-code 和 codex 有内置默认值，不带任何跳过权限确认的参数）在 worktree 中后台启动成员的 agent，并设置 `WD2LAW_TEAM`、`WD2LAW_MEMBER`，同时最多 `conventions.team_max_parallel`（默认 3）个。有工作或消息到达而成员的 agent 没有运行时，会再次启动它。`wd2law spawn`（launch 为 `host`）把启动交给主管自己的 agent。
+- 消息发给某个成员、`lead` 或 `@all`；`conventions.team_cc`（默认 true）时成员之间的消息抄送主管。
+- 成员工作目录中的 `done` 结束本阶段：工作区干净、分支上没有 `.wd2law/` 改动、有新提交（第一阶段）、验收标准已确认（第一阶段）、验证通过；然后任务交给下一阶段的成员或进入 `merge`。`team merge` 按依赖顺序用 `--no-ff` 合并并验证；冲突时中止合并，验证失败时把集成分支回退到这次合并之前（`git reset --keep`），两种情况都把任务连同原因退回第一阶段。合并成功的任务标记为 done，并记录它的提交和合并提交。
 
 ## 时间
 

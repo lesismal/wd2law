@@ -87,7 +87,7 @@ var boolFlags = map[string]bool{
 	"push": true, "archived": true, "dry-run": true, "help": true, "h": true, "keep": true,
 	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
 	"strict": true, "proj": true, "proj-all": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
-	"self-only": true, "no-self": true,
+	"self-only": true, "no-self": true, "approve": true, "host": true, "auto": true, "keep-worktree": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).
@@ -148,7 +148,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"start", "note", "continue", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "update", "doctor", "security", "projects", "hook"}
+var order = []string{"start", "note", "continue", "team", "spawn", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "update", "doctor", "security", "projects", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})
@@ -242,9 +242,12 @@ func (e *Env) open() (*store.Store, error) {
 		return nil, fmt.Errorf("the data in %s is schema v%d, older than this wd2law's v%d: run `wd2law update` to migrate it first (read-only commands still work)",
 			store.DirName, s.Project.SchemaVersion, store.SchemaVersion)
 	}
-	if !store.Registered(s.Root) {
-		// a clone that never ran init registers itself on first use
+	if !store.Registered(s.Root) && !s.Member && os.Getenv("WD2LAW_MEMBER") == "" {
+		// a clone that never ran init registers itself on first use (team members' worktrees do not)
 		_ = store.Register(s.Project.Name, s.Root)
+	}
+	if writes(e) || e.cmd == "context" || e.cmd == "status" {
+		leadSync(s) // a team lead's records take in what its members did
 	}
 	return s, nil
 }

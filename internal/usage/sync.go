@@ -200,6 +200,7 @@ func Attribute(s *store.Store, raws []Raw) []Record {
 		rec := Record{TS: t.Format(time.RFC3339), Agent: r.Agent, Src: r.Src, Model: r.Model, By: me, Branch: r.Branch}
 		if x := find(r.TS); x != nil {
 			rec.Session, rec.Tasks, rec.By = x.ID, x.Tasks, x.Owner
+			rec.Team, rec.Role = x.Team, x.Role
 			if len(x.Tasks) > 0 {
 				rec.Ms, _, _ = store.SplitTaskID(x.Tasks[0])
 			}

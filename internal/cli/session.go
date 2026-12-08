@@ -55,6 +55,9 @@ func cmdSession(e *Env) error {
 	a := e.Args
 	switch e.pos(0) {
 	case "start":
+		if s.Member {
+			return fmt.Errorf("%s", e.t("this checkout is a team member: `wd2law team next` takes your next task", "这个工作目录是团队成员：用 `wd2law team next` 领取下一个任务"))
+		}
 		if cur := s.CurrentSession(); cur != "" && !a.Bool("force") {
 			return fmt.Errorf("%s %s", e.t("current session still open:", "当前 session 仍未结束："), cur+e.t(" (close it, or --force)", "（先 close，或加 --force）"))
 		}
@@ -311,6 +314,15 @@ func cmdDone(e *Env) error {
 	if err != nil {
 		return err
 	}
+	if _, me := teamOf(s); me == "lead" {
+		_, text := splitText(e.Args.Pos)
+		if v := e.Args.Str("msg"); v != "" {
+			text = v
+		}
+		return teamClose(e, s, text)
+	} else if me != "" {
+		return memberSubmit(e, s)
+	}
 	posIDs, text := splitText(e.Args.Pos)
 	if text != "" {
 		e.Args.set("msg", text)
@@ -494,6 +506,12 @@ func cmdSave(e *Env) error {
 	if err != nil {
 		return err
 	}
+	if s.Member {
+		autoSync(s)
+		e.printf("%s\n", e.t("team member: nothing to save here; the lead records your work (commit your code on the task branch)",
+			"团队成员：这里不需要 save，你的工作由主管记录（代码提交在任务分支上即可）"))
+		return nil
+	}
 	a := e.Args
 	autoSync(s)
 	h := handoff{CreatedAt: store.NowStr(), CreatedBy: s.MemberID(), Actor: s.Who.Actor(),
@@ -517,6 +535,9 @@ func cmdSave(e *Env) error {
 			fmt.Fprintf(&b, "- blocker: %s\n", bl)
 		}
 		b.WriteString("\n")
+	}
+	for _, l := range teamLines(e, s) {
+		fmt.Fprintf(&b, "%s\n", l)
 	}
 	if t := nextTask(s); t != nil {
 		fmt.Fprintf(&b, "Next todo: %s %s\n", t.ID, t.Title)
@@ -703,6 +724,7 @@ func cleanStale(e *Env, s *store.Store, days int, dry bool) (int, error) {
 			return n, err
 		}
 	}
+	n += cleanTeams(e, s, dry)
 	tmps, _ := filepath.Glob(s.Path("*", "*.tmp"))
 	for _, f := range tmps {
 		if !dry {

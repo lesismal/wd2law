@@ -10,7 +10,7 @@ import (
 
 // The daily commands: short forms of the full commands, taking text as plain
 // positional words instead of -m. The full commands keep every flag.
-var daily = []string{"start", "note", "save", "continue", "done", "status", "clean"}
+var daily = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn"}
 
 func init() {
 	reg("start", "[<task>...] [\"intent\"]   start working; no task = the next ready one (session start)", cmdStart)
@@ -39,6 +39,9 @@ func splitText(pos []string) (ids []string, text string) {
 }
 
 func cmdStart(e *Env) error {
+	if done, err := teamStart(e); done {
+		return err
+	}
 	ids, text := splitText(e.Args.Pos)
 	if text != "" {
 		e.Args.set("msg", text)
@@ -55,13 +58,55 @@ func cmdNote(e *Env) error {
 		return badUsage("note needs the progress text: wd2law note \"what changed\"")
 	}
 	e.Args.Pos = []string{"checkpoint"}
-	return cmdSession(e)
+	if err := cmdSession(e); err != nil {
+		return err
+	}
+	if s, err := e.open(); err == nil {
+		memberNoted(e, s, e.Args.Str("msg"), e.Args.Str("to"))
+	}
+	return nil
+}
+
+// teamStart handles start and continue in a team: a member (or an agent
+// launched as one) joins or continues; the lead sees its board. done is false
+// outside a team.
+func teamStart(e *Env) (bool, error) {
+	s, err := e.open()
+	if err != nil {
+		return false, nil
+	}
+	team, me := s.TeamCtx()
+	if team == "" {
+		if et, em := envTeam(); et != "" && em != "" {
+			if lt, err := loadLive(s, et); err == nil && lt.member(em) != nil && samePath(s.Root, lt.member(em).Worktree) {
+				return true, teamJoin(e, s, et, em)
+			}
+		}
+		return false, nil
+	}
+	if _, err := loadLive(s, team); err != nil {
+		s.SetTeamCtx("", "") // the team is over
+		return false, nil
+	}
+	if me == "lead" {
+		if e.cmd == "start" {
+			return true, fmt.Errorf("%s %s: %s", e.t("this checkout leads team", "这个工作目录正在带领团队"), team,
+				e.t("give the task to a member (`wd2law team assign <task> <member>` or `wd2law team add <role> --task <task>`), or close the team first",
+					"把任务交给成员（`wd2law team assign <任务> <成员>` 或 `wd2law team add <角色> --task <任务>`），或先结束团队"))
+		}
+		e.Args.Pos = nil
+		return true, teamLead(e)
+	}
+	return true, teamJoin(e, s, team, me)
 }
 
 // cmdContinue picks work back up: the current session if there is one, else
 // your own most recent open or paused session (one on this branch first),
 // else a new session on the tasks named or the next ready one.
 func cmdContinue(e *Env) error {
+	if done, err := teamStart(e); done {
+		return err
+	}
 	s, err := e.open()
 	if err != nil {
 		return err

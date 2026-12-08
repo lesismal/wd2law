@@ -123,7 +123,9 @@ type Task struct {
 	Claim *Claim `yaml:"claim,omitempty" json:"claim,omitempty"`
 	// Commits are short hashes of commits made for this task (sessions, adopt).
 	Commits []string `yaml:"commits,omitempty" json:"commits,omitempty"`
-	Body    string   `yaml:"-" json:"-"`
+	// Stage is the task's place in a team's pipeline (impl, review, test, merge…), set only while a team runs it.
+	Stage string `yaml:"stage,omitempty" json:"stage,omitempty"`
+	Body  string `yaml:"-" json:"-"`
 }
 
 // Claim is a session's hold on a task.
@@ -149,8 +151,12 @@ type Session struct {
 	// StartCommit is HEAD when the session started; Commits are work commits made in it.
 	StartCommit string   `yaml:"start_commit,omitempty" json:"start_commit,omitempty"`
 	Commits     []string `yaml:"commits,omitempty" json:"commits,omitempty"`
-	Body        string   `yaml:"-" json:"-"`
-	Archived    bool     `yaml:"-" json:"archived"`
+	// Team, Role and Member are set on a team's sessions: the lead's (role lead) and each member's.
+	Team     string `yaml:"team,omitempty" json:"team,omitempty"`
+	Role     string `yaml:"role,omitempty" json:"role,omitempty"`
+	Member   string `yaml:"member,omitempty" json:"member,omitempty"`
+	Body     string `yaml:"-" json:"-"`
+	Archived bool   `yaml:"-" json:"archived"`
 }
 
 // Decision is decisions/<ID>-<slug>.md (an ADR).

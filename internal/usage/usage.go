@@ -24,6 +24,8 @@ type Record struct {
 	By      string   `json:"by"`
 	Branch  string   `json:"branch,omitempty"`
 	Session string   `json:"session,omitempty"` // wd2law session
+	Team    string   `json:"team,omitempty"`    // the session's team and role, in a team
+	Role    string   `json:"role,omitempty"`
 	Tasks   []string `json:"tasks,omitempty"`
 	Ms      string   `json:"ms,omitempty"`
 	Module  string   `json:"module"`
@@ -57,6 +59,10 @@ func Load(s *store.Store) ([]Record, error) {
 	files, _ := filepath.Glob(s.Path("usage", "*.jsonl"))
 	legacy, _ := filepath.Glob(s.Path("usage", "*", "*.jsonl")) // older per-machine layout
 	files = append(files, legacy...)
+	if s.Member {
+		own, _ := filepath.Glob(filepath.Join(s.UsageDir(), "*.jsonl"))
+		files = append(files, own...)
+	}
 	sort.Strings(files)
 	var out []Record
 	for _, fn := range files {
@@ -86,7 +92,7 @@ func Append(s *store.Store, recs []Record) error {
 		if !ok {
 			t = store.Now()
 		}
-		fn := s.Path("usage", t.In(store.Zone()).Format("2006-01")+".jsonl")
+		fn := filepath.Join(s.UsageDir(), t.In(store.Zone()).Format("2006-01")+".jsonl")
 		byFile[fn] = append(byFile[fn], r)
 	}
 	for fn, rs := range byFile {

@@ -272,7 +272,7 @@ func rulesBlock(s *store.Store) string {
 	}
 	var conv []string
 	for _, k := range sortedKeys(s.Project.Conventions) {
-		if strings.HasPrefix(k, "verify") || k == "claim_ttl" || k == "commit_trailer" {
+		if strings.HasPrefix(k, "verify") || strings.HasPrefix(k, "team_") || k == "claim_ttl" || k == "commit_trailer" {
 			continue // wd2law's own switches, not instructions for the agent
 		}
 		conv = append(conv, fmt.Sprintf("%s `%s`", k, s.Project.Conventions[k]))
@@ -320,6 +320,9 @@ func cmdRules(e *Env) error {
 
 // writeOverview regenerates .wd2law/README.md for humans browsing the repo.
 func writeOverview(s *store.Store) {
+	if s.Member {
+		return // the lead's checkout writes it
+	}
 	d, err := report.Compute(s, report.Filter{})
 	if err != nil {
 		return
@@ -346,6 +349,9 @@ func cmdStatus(e *Env) error {
 		return e.jsonOut(d)
 	}
 	printStatus(e, d)
+	for _, l := range teamLines(e, s) {
+		e.printf("  %s\n", l)
+	}
 	return nil
 }
 
@@ -421,6 +427,9 @@ func cmdContext(e *Env) error {
 	if err != nil {
 		return err
 	}
+	if _, me := teamOf(s); me != "" && me != "lead" && !e.Args.Bool("json") {
+		return memberContext(e, s)
+	}
 	d, err := report.Compute(s, report.Filter{})
 	if err != nil {
 		return err
@@ -492,6 +501,11 @@ func cmdContext(e *Env) error {
 		if (r.Status == store.TaskDoing || r.Status == store.TaskReview || r.Status == store.TaskBlocked) && !shown[r.ID] {
 			e.printf("%s %s %s @%s\n", r.Status, r.ID, oneLine(r.Title, 60), r.Owner)
 		}
+	}
+	if lt, me := teamOf(s); me == "lead" {
+		printBoard(e, s, lt)
+	} else if et, em := envTeam(); et != "" && em != "" && me == "" {
+		e.printf("%s `wd2law team join %s %s`\n", e.t("launched as a team member: join first with", "作为团队成员启动：先加入"), et, em)
 	}
 	if cs := untrackedCommits(s); len(cs) > 0 {
 		e.printf("⚠ %d %s: %s\n", len(cs), e.t("commit(s) belong to no task (`wd2law task adopt --untracked --ms M \"title\"`)",

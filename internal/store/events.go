@@ -39,7 +39,7 @@ func (s *Store) write(e Event) error {
 		return err
 	}
 	b = Portable(s.Root, b)
-	path := s.Path("events", at.In(zone).Format("2006-01")+".jsonl")
+	path := filepath.Join(s.EventsDir(), at.In(zone).Format("2006-01")+".jsonl")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -55,6 +55,10 @@ func (s *Store) write(e Event) error {
 // Events returns all events sorted by time.
 func (s *Store) Events() ([]Event, error) {
 	files, _ := filepath.Glob(s.Path("events", "*.jsonl"))
+	if s.Member {
+		more, _ := filepath.Glob(filepath.Join(s.EventsDir(), "*.jsonl"))
+		files = append(files, more...)
+	}
 	sort.Strings(files)
 	var out []Event
 	for _, fn := range files {

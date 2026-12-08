@@ -391,6 +391,9 @@ func cmdTask(e *Env) error {
 	case "adopt":
 		return cmdTaskAdopt(e, s)
 	case "next":
+		if lt, m, err := needMember(e, s); err == nil {
+			return memberNext(e, s, lt, m.ID, true)
+		}
 		if a.Bool("all") {
 			shared := loadSharedClaims(s)
 			ts, _ := s.Tasks("")

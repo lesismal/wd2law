@@ -23,7 +23,28 @@ type Store struct {
 	Dir     string // Root/.wd2law
 	Project *Project
 	Who     Identity
+	// Member is set in a team member's checkout: plans and project records are
+	// written only by the team's lead, and this checkout's sessions, events and
+	// usage go to local/ (git-ignored), from where the lead imports them.
+	Member bool
 }
+
+// ErrMemberWrite refuses a record write in a team member's checkout.
+var ErrMemberWrite = errors.New("this checkout is a team member: plans are written by the team lead (use `wd2law team msg lead \"...\"`)")
+
+// dataDir is where this checkout keeps a kind of shared data: under local/ for a team member.
+func (s *Store) dataDir(kind string) string {
+	if s.Member {
+		return s.Path("local", kind)
+	}
+	return s.Path(kind)
+}
+
+// EventsDir is where this checkout writes events.
+func (s *Store) EventsDir() string { return s.dataDir("events") }
+
+// UsageDir is where this checkout writes token usage.
+func (s *Store) UsageDir() string { return s.dataDir("usage") }
 
 // Find walks up from start looking for a .wd2law directory.
 func Find(start string) (string, error) {
@@ -69,6 +90,9 @@ func OpenRoot(root string, who Identity) (*Store, error) {
 	SetZone(loc)
 	s.Project = p
 	s.Who = who
+	if team, member := s.TeamCtx(); team != "" && member != "" && member != "lead" {
+		s.Member = true
+	}
 	return s, nil
 }
 
@@ -77,8 +101,11 @@ func (s *Store) Path(elem ...string) string {
 	return filepath.Join(append([]string{s.Dir}, elem...)...)
 }
 
-// SaveProject writes project.yaml.
+// SaveProject writes project.yaml (a team member's checkout leaves it to the lead).
 func (s *Store) SaveProject() error {
+	if s.Member {
+		return nil
+	}
 	return writeYAML(s.Path("project.yaml"), s.Project)
 }
 

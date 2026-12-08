@@ -15,6 +15,8 @@ var usageZh = map[string]string{
 	"start":     "[<任务>...] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务（session start）",
 	"note":      "\"进展\"   记录当前 session 的进展（session checkpoint）",
 	"continue":  "[<任务>...]   接着工作：有当前 session 就继续，否则接续你最近一个打开或暂停的 session（session resume），都没有就开始下一个就绪任务",
+	"team":      "[<M>|<任务>...] [\"目标\"] [--mode team|router] [--pipeline impl,review,test] [--auto] [--branch B] [--roles impl:2,review] | add <角色> [--name N] [--task IDs] [--agent A] [--model M] [--host] | assign <任务> <成员> [--stage S] | status [--json] | msg <成员|lead|@all> \"内容\" [--re N] | inbox [--all] [--wait 10m] | next | review <任务> --approve | --changes \"原因\" | merge [<任务>...] [--dry-run] [--no-verify --reason T] | brief <成员> | wake <成员> | join <TM> <成员> | stop <成员> [--keep-worktree] | close [\"总结\"] [--force]   带领一个由多个 agent session 组成的团队：不带动作时开始（或恢复）主管 session；成员在各自的 worktree 中实现、review、测试任务；主管负责合并",
+	"spawn":     "<成员|角色> [--task IDs] [--name N] [--agent A] [--model M]   由你自己的 agent 启动团队成员（在成员的 worktree 中开子 agent 或新 session），而不是由 wd2law 在后台启动；输出要交给它的简报",
 	"init":      "[--name N] [--type T] [--lang zh|en] [--tz ZONE] [--desc D] [--stack a,b] [--agents claude,codex,...] [--conv key=val]... [--detect] [--json]   初始化项目",
 	"context":   "[--json]   开始或继续工作所需的最小上下文",
 	"status":    "[--all] [--json]   进度概览",
@@ -26,7 +28,7 @@ var usageZh = map[string]string{
 	"save":      "[\"备注\"] [--all] [--proj] [--proj-all] [--push] [--no-commit]   写入 handoff.md 并提交 .wd2law/；--all：同时提交仓库里的所有改动；--proj：交接中加入整个项目的进度；--proj-all：对本机注册的每个项目执行 --proj",
 	"decide":    "\"<标题>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list   决策记录（ADR）",
 	"log":       "[-n 20] [--since D] [--id X] [--kind K] [--json]   事件历史",
-	"tokens":    "[sync] | [--by person,agent,model,module,ms,task,session,day,branch] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]   token 用量统计",
+	"tokens":    "[sync] | [--by person,agent,model,module,ms,task,session,day,branch,team,role] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]   token 用量统计",
 	"report":    "[--format html,svg,md,csv,json] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]   生成进度报告",
 	"rules":     "sync   重新渲染 CLAUDE.md / AGENTS.md / GEMINI.md 中的托管块",
 	"clean":     "[--days 14] [--dry-run]   归档过期会话，清理本地状态",
@@ -99,6 +101,8 @@ var dailyHelp = map[string][2]string{
 	"save":     {"[\"note\"] [--all] [--proj]   write the handoff and commit it; --all: every change too; --proj: whole-project progress", "[\"备注\"] [--all] [--proj]   写交接并提交；--all：连同所有改动；--proj：含整个项目的进度"},
 	"status":   {"progress overview", "进度概览"},
 	"clean":    {"archive closed and stale sessions, remove temp files", "归档已关闭和过期的会话，删除临时文件"},
+	"team":     {"[M|task] [\"goal\"]   lead a team: this session becomes the lead; members (impl, review, test…) work in their own worktrees; `team add <role>` starts one", "[M|任务] [\"目标\"]   带领团队：本 session 成为主管；成员（实现、review、测试…）在各自的 worktree 中工作；`team add <角色>` 启动成员"},
+	"spawn":    {"<member|role>   have your own agent start a team member (sub-agent / new session) instead of wd2law", "<成员|角色>   由你自己的 agent 启动团队成员（子 agent / 新 session），而不是由 wd2law 启动"},
 }
 
 func printUsage(w io.Writer, zh, all bool) {

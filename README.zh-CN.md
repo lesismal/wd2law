@@ -62,7 +62,7 @@ wd2law update --dry-run     # 只显示会改什么，不写入
 
 ## 使用
 
-日常只需要 8 个命令（`wd2law help`），其余命令见 `wd2law help all`：
+日常只需要 10 个命令（`wd2law help`），其余命令见 `wd2law help all`：
 
 ```bash
 wd2law                       # 当前在做什么、下一步
@@ -73,11 +73,13 @@ wd2law continue [任务]       # 接着工作：当前 session、你最近打开
 wd2law done ["总结"]         # 验证并完成任务，保存交接，列出清理项
 wd2law status                # 进度概览
 wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
+wd2law team [M|任务] ["目标"]  # 带领团队：本 session 成为多个成员 session 的主管
+wd2law spawn <成员|角色>     # 团队中：由你自己的 agent 启动成员，而不是由 wd2law 启动
 ```
 
 在仓库内，于你的 agent 中：
 
-Claude Code 的 `/` 菜单只列出常用命令：`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`。其余命令直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
+Claude Code 的 `/` 菜单只列出常用命令：`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`。其余命令直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
 
 | 命令 | 作用 |
 |---|---|
@@ -122,6 +124,21 @@ wd2law projects                # 以表格列出这些项目；add|scan|remove|p
 ```
 
 `wd2law -h`（以及 `wd2law <命令> -h`）在以下情况输出简体中文帮助：`--lang zh`、`WD2LAW_LANG=zh`、在语言为 `zh` 的项目内，或系统 locale 为 `zh_CN`。报告（`wd2law report` 生成的幻灯片、SVG 和 Markdown）始终为中英双语，与 `init` 时的 `--lang` 无关。
+
+### 团队
+
+`wd2law team M3` 把当前 session 变成一个 agent 团队的**主管**。成员的角色就是团队流水线的各个阶段（默认 实现 → review；`--pipeline impl,review,test`；互相独立的任务用 `--mode router`）。每个成员在自己的 git worktree 中工作，每个任务一个分支。
+
+```bash
+wd2law team M3 "导出功能" --pipeline impl,review   # 主管 session + 团队 TM1
+wd2law team add impl --task M3-T01,M3-T02   # 创建 worktree 和分支，在后台启动 agent
+wd2law spawn review                         # 或者：由你自己的 agent 按输出的简报启动它（子 agent / 新 session）
+wd2law team inbox --wait 10m                # 消息，以及等待主管处理的事
+wd2law team merge                           # no-ff，按依赖顺序；冲突或测试失败 → 撤销合并，任务退回
+wd2law done "导出功能完成"                    # 结束团队：停止成员、导入记录、移除 worktree
+```
+
+成员运行 `wd2law team join TM1 dev1`（由 wd2law 启动的成员直接 `wd2law start` 即可），在任务分支上提交，用 `wd2law done` 结束本阶段：任务交给下一个角色的成员，最后进入主管的合并队列。review 和测试成员用 `wd2law done` 通过，用 `wd2law team review <任务> --changes "..."` 退回。成员之间可以直接发消息（`wd2law team msg rev1 "..."`，默认抄送主管），也可以发给主管。计划只由主管写入：成员的进展在主管那边运行 wd2law 时记入记录。详见[团队参考](content/skills/wd2law/references/team.md)。
 
 批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。
 

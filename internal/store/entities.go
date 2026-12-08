@@ -75,6 +75,9 @@ func (s *Store) Milestone(id string) (*Milestone, error) {
 
 // SaveMilestone writes a milestone, stamping updated_*.
 func (s *Store) SaveMilestone(m *Milestone) error {
+	if s.Member {
+		return ErrMemberWrite
+	}
 	s.touch(&m.Meta)
 	return writeDoc(s.Path("plans", m.ID, "_milestone.md"), m, m.Body)
 }
@@ -150,6 +153,9 @@ func (s *Store) SaveTask(t *Task) error {
 	if !ok {
 		return fmt.Errorf("bad task id %q", t.ID)
 	}
+	if s.Member {
+		return ErrMemberWrite
+	}
 	s.touch(&t.Meta)
 	return writeDoc(s.Path("plans", ms, tn+".md"), t, t.Body)
 }
@@ -171,10 +177,10 @@ func (s *Store) NextTaskID(ms string) string {
 
 // Sessions returns active sessions, plus archived ones if archived is true.
 func (s *Store) Sessions(archived bool) ([]*Session, error) {
-	files, _ := filepath.Glob(s.Path("sessions", "active", "*.md"))
+	files, _ := filepath.Glob(filepath.Join(s.dataDir("sessions"), "active", "*.md"))
 	n := len(files)
 	if archived {
-		more, _ := filepath.Glob(s.Path("sessions", "archive", "*", "*.md"))
+		more, _ := filepath.Glob(filepath.Join(s.dataDir("sessions"), "archive", "*", "*.md"))
 		files = append(files, more...)
 	}
 	var out []*Session
@@ -211,10 +217,13 @@ func (s *Store) sessionPath(x *Session) string {
 		if !ok {
 			t = Now()
 		}
-		return s.Path("sessions", "archive", t.Format("2006-01"), x.ID+".md")
+		return filepath.Join(s.dataDir("sessions"), "archive", t.Format("2006-01"), x.ID+".md")
 	}
-	return s.Path("sessions", "active", x.ID+".md")
+	return filepath.Join(s.dataDir("sessions"), "active", x.ID+".md")
 }
+
+// SessionPath is where a session's file is in this checkout.
+func (s *Store) SessionPath(x *Session) string { return s.sessionPath(x) }
 
 // SaveSession writes a session.
 func (s *Store) SaveSession(x *Session) error {
@@ -266,6 +275,9 @@ func (s *Store) Decisions() ([]*Decision, error) {
 
 // SaveDecision writes an ADR.
 func (s *Store) SaveDecision(d *Decision) error {
+	if s.Member {
+		return ErrMemberWrite
+	}
 	s.touch(&d.Meta)
 	files, _ := filepath.Glob(s.Path("decisions", d.ID+"-*.md"))
 	path := s.Path("decisions", d.ID+"-"+Slug(d.Title)+".md")
@@ -312,6 +324,9 @@ func (s *Store) touch(m *Meta) {
 
 type localState struct {
 	CurrentSession string `json:"current_session"`
+	// Team and TeamMember say this checkout works in a team: as its lead ("lead") or as a member.
+	Team       string `json:"team,omitempty"`
+	TeamMember string `json:"team_member,omitempty"`
 	// Sessions were started or resumed in this checkout: whose agent logs here belong to them.
 	Sessions []string `json:"sessions,omitempty"`
 }
@@ -330,7 +345,7 @@ func (s *Store) CurrentSession() string {
 	if id == "" {
 		return ""
 	}
-	if _, err := os.Stat(s.Path("sessions", "active", id+".md")); err != nil {
+	if _, err := os.Stat(filepath.Join(s.dataDir("sessions"), "active", id+".md")); err != nil {
 		return ""
 	}
 	return id
@@ -343,8 +358,29 @@ func (s *Store) SetCurrentSession(id string) {
 	if id != "" && !Contains(st.Sessions, id) {
 		st.Sessions = append(st.Sessions, id)
 	}
+	s.saveLocal(st)
+}
+
+func (s *Store) saveLocal(st localState) {
 	b, _ := json.MarshalIndent(st, "", "  ")
 	_ = WriteFile(s.Path("local", "state.json"), b)
+}
+
+// TeamCtx is the team this checkout works in and its part: "lead" or a member id.
+func (s *Store) TeamCtx() (team, member string) {
+	st := s.local()
+	return st.Team, st.TeamMember
+}
+
+// SetTeamCtx records (or with team "" clears) this checkout's part in a team.
+func (s *Store) SetTeamCtx(team, member string) {
+	st := s.local()
+	st.Team, st.TeamMember = team, member
+	if team == "" {
+		st.TeamMember = ""
+	}
+	s.saveLocal(st)
+	s.Member = team != "" && member != "" && member != "lead"
 }
 
 // Here reports whether session id was started or resumed in this checkout.

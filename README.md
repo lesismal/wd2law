@@ -62,7 +62,7 @@ From a clone you can also pull and run the installer again (`cd wd2law && git pu
 
 ## Use
 
-Day to day you need eight commands (`wd2law help`); everything else is in `wd2law help all`:
+Day to day you need ten commands (`wd2law help`); everything else is in `wd2law help all`:
 
 ```bash
 wd2law                       # where you are and what is next
@@ -73,11 +73,13 @@ wd2law continue [task]       # pick work back up: current session, your latest o
 wd2law done ["summary"]      # verify and finish the task, save the handoff, list cleanup
 wd2law status                # progress overview
 wd2law clean                 # archive closed and stale sessions, remove temp files
+wd2law team [M|task] ["goal"]  # lead a team: this session becomes the lead of member sessions
+wd2law spawn <member|role>   # in a team: have your own agent start a member instead of wd2law
 ```
 
 In your agent, inside a repo:
 
-Claude Code's `/` menu lists only the daily ones: `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`. For the rest, ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
+Claude Code's `/` menu lists only the daily ones: `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`. For the rest, ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
 
 | command | what it does |
 |---|---|
@@ -122,6 +124,21 @@ wd2law projects                # the same projects as a table; add|scan|remove|p
 ```
 
 `wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale. Reports (`wd2law report`, the deck, SVG and Markdown) are always in both Chinese and English, whatever `--lang` the project was initialized with.
+
+### Teams
+
+`wd2law team M3` turns the current session into the **lead** of a team of agent sessions. Members have roles that are the stages of the team's pipeline (default implement → review; `--pipeline impl,review,test`; `--mode router` for independent tasks). Each member works in its own git worktree, one branch per task.
+
+```bash
+wd2law team M3 "export feature" --pipeline impl,review   # lead session + team TM1
+wd2law team add impl --task M3-T01,M3-T02   # worktree + branch, agent started in the background
+wd2law spawn review                         # or: your own agent starts it (sub-agent / new session) from the printed brief
+wd2law team inbox --wait 10m                # messages and what waits on the lead
+wd2law team merge                           # no-ff, dependency order; conflict or failed tests → undone, task sent back
+wd2law done "export shipped"                # closes the team: members stopped, records imported, worktrees removed
+```
+
+Members run `wd2law team join TM1 dev1` (or just `wd2law start` when wd2law launched them), commit on their task branch and finish their stage with `wd2law done`: the task moves on to the next role's member, and finally to the lead's merge queue. Reviewers and testers pass with `wd2law done` or send back with `wd2law team review <task> --changes "..."`. Members message each other directly (`wd2law team msg rev1 "..."`, copied to the lead) or the lead. Only the lead writes the plans: members' progress reaches its records whenever wd2law runs there. Details: [team reference](content/skills/wd2law/references/team.md).
 
 Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)).
 

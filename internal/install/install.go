@@ -206,7 +206,7 @@ func Plan(a Adapter, root string) ([]File, error) {
 // MenuCommands are the daily commands Claude's / menu shows. Every other
 // command and skill gets user-invocable: false: Claude still runs it when
 // asked in words, but the menu stays short.
-var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean"}
+var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn"}
 
 func isMenuCommand(name string) bool {
 	for _, c := range MenuCommands {

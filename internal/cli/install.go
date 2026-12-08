@@ -273,6 +273,16 @@ func cmdDoctor(e *Env) error {
 	if _, err := s.Decisions(); err != nil {
 		report("decisions: %v", err)
 	}
+	if _, err := s.Teams(); err != nil {
+		report("teams: %v", err)
+	}
+	tp, tn := teamProblems(e, s)
+	for _, p := range tp {
+		report("%s", p)
+	}
+	for _, n := range tn {
+		e.printf("· %s\n", n)
+	}
 	staleFiles := staleRules(s)
 	for _, f := range staleFiles {
 		if rules.Has(filepath.Join(s.Root, f)) {
