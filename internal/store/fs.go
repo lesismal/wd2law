@@ -100,15 +100,35 @@ func writeYAML(path string, v any) error {
 
 // WriteFile writes atomically, creating parent directories.
 func WriteFile(path string, b []byte) error {
+	return WriteFileRaw(path, portableFor(path, b))
+}
+
+// WriteFileRaw writes b atomically as is, creating parent directories. Each
+// write goes through its own temporary file, so writers in different
+// processes never write into one another's.
+func WriteFileRaw(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	b = portableFor(path, b)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp, 0o644)
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
 }
 
 // readDoc parses a Markdown file with YAML frontmatter into v and returns the body.

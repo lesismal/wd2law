@@ -238,8 +238,12 @@ func (s *Store) ArchiveSession(x *Session) error {
 	return nil
 }
 
-// NewSessionID returns S<yyyymmdd-hhmmss>.
-func NewSessionID() string { return "S" + Now().Format("20060102-150405") }
+// SessionIDLayout is the time layout of a session id, S<yyyymmdd-hhmmss>.
+const SessionIDLayout = "20060102-150405"
+
+// NewSessionID returns S<yyyymmdd-hhmmss> of now. Commands that start a
+// session use the cli's newSessionID, which also avoids ids other worktrees took.
+func NewSessionID() string { return "S" + Now().Format(SessionIDLayout) }
 
 // ---------- decisions ----------
 

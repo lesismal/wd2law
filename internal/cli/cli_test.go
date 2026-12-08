@@ -1015,3 +1015,40 @@ func TestContinue(t *testing.T) {
 		t.Fatalf("continue M0-T02 should open a new session, current = %q", cur)
 	}
 }
+
+func TestSessionIDsUniqueAcrossWorktrees(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	if err := os.WriteFile(filepath.Join(h.root, ".gitignore"), []byte(".home/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-01T09:00", "ms", "add", "Core")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "Storage")
+	h.run("2026-12-01T09:00", "task", "add", "M0", "API")
+	h.git("add", "-A")
+	h.git("commit", "-qm", "plan")
+	wt := filepath.Join(t.TempDir(), "wt")
+	h.git("worktree", "add", "-q", "-b", "wt", wt)
+
+	// both checkouts start a session in the same second
+	h.run("2026-12-01T09:10", "session", "start", "M0-T01")
+	if _, err := h.runIn(wt, "2026-12-01T09:10", "session", "start", "M0-T02", "--agent", "codex"); err != nil {
+		t.Fatal(err)
+	}
+	a := h.store().CurrentSession()
+	ws, err := store.Open(wt, store.Identity{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := ws.CurrentSession()
+	if a == "" || b == "" || a == b {
+		t.Fatalf("session ids: %q %q", a, b)
+	}
+	// the worktree's claim must still read as another checkout's, not this one's
+	if _, err := h.runIn(h.root, "2026-12-01T09:11", "session", "start", "M0-T02", "--force"); err == nil || !strings.Contains(err.Error(), "is claimed by") {
+		t.Fatalf("claim of the other worktree: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(h.root, ".git", "wd2law", "*.lock")); len(left) > 0 {
+		t.Fatalf("lock left: %v", left)
+	}
+}

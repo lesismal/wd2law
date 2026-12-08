@@ -19,10 +19,10 @@ func claimTTL(s *store.Store) time.Duration {
 	return 24 * time.Hour
 }
 
-// sharedClaimsPath is the claims file every worktree of this repository sees
-// (inside the git common dir), so worktrees that have not committed .wd2law/
-// still see each other. "" outside git.
-func sharedClaimsPath(s *store.Store) string {
+// sharedDir is the directory every worktree of this repository sees (inside
+// the git common dir), so worktrees that have not committed .wd2law/ still see
+// each other. "" outside git.
+func sharedDir(s *store.Store) string {
 	d := git(s.Root, "rev-parse", "--git-common-dir")
 	if d == "" {
 		return ""
@@ -30,7 +30,76 @@ func sharedClaimsPath(s *store.Store) string {
 	if !filepath.IsAbs(d) {
 		d = filepath.Join(s.Root, d)
 	}
-	return filepath.Join(d, "wd2law", "claims.json")
+	return filepath.Join(d, "wd2law")
+}
+
+// sharedClaimsPath is the claims file every worktree sees. "" outside git.
+func sharedClaimsPath(s *store.Store) string {
+	if d := sharedDir(s); d != "" {
+		return filepath.Join(d, "claims.json")
+	}
+	return ""
+}
+
+// lockShared serializes the worktrees' read-check-write of the shared files
+// (claims, session ids). Hold it from reading the claims to writing them back.
+// Reentrant within the process; a no-op outside git.
+func lockShared(s *store.Store) (func(), error) {
+	d := sharedDir(s)
+	if d == "" {
+		return func() {}, nil
+	}
+	return store.Lock(filepath.Join(d, "shared.lock"))
+}
+
+// sharedSessionsPath lists the session ids started in any worktree.
+func sharedSessionsPath(s *store.Store) string {
+	if d := sharedDir(s); d != "" {
+		return filepath.Join(d, "sessions.json")
+	}
+	return ""
+}
+
+// newSessionID returns a session id no worktree of this repository has used:
+// S<yyyymmdd-hhmmss> of now, moved on a second at a time while it is taken.
+// Call it with lockShared held.
+func newSessionID(s *store.Store) string {
+	var used []string
+	p := sharedSessionsPath(s)
+	if p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			_ = json.Unmarshal(b, &used)
+		}
+	}
+	taken := map[string]bool{}
+	for _, id := range used {
+		taken[id] = true
+	}
+	if all, err := s.Sessions(true); err == nil {
+		for _, x := range all {
+			taken[x.ID] = true
+		}
+	}
+	at := store.Now()
+	id := "S" + at.Format(store.SessionIDLayout)
+	for taken[id] {
+		at = at.Add(time.Second)
+		id = "S" + at.Format(store.SessionIDLayout)
+	}
+	if p != "" {
+		// a collision needs ids from about the same time; keep a week's worth
+		cut := "S" + store.Now().AddDate(0, 0, -7).Format(store.SessionIDLayout)
+		keep := []string{id}
+		for _, u := range used {
+			if u >= cut {
+				keep = append(keep, u)
+			}
+		}
+		sort.Strings(keep)
+		b, _ := json.MarshalIndent(keep, "", "  ")
+		_ = store.WriteFileRaw(p, b)
+	}
+	return id
 }
 
 func loadSharedClaims(s *store.Store) map[string]store.Claim {
@@ -50,11 +119,7 @@ func saveSharedClaims(s *store.Store, m map[string]store.Claim) {
 	}
 	b, _ := json.MarshalIndent(m, "", "  ")
 	// raw write: this file is local to the machine, outside .wd2law/
-	_ = os.MkdirAll(filepath.Dir(p), 0o755)
-	tmp := p + ".tmp"
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		_ = os.Rename(tmp, p)
-	}
+	_ = store.WriteFileRaw(p, b)
 }
 
 // mineClaim reports whether a claim is held by a session of this checkout
@@ -116,6 +181,9 @@ func claimDesc(c *store.Claim) string {
 
 // claimTasks claims tasks for a session in the task files and the shared claims.
 func claimTasks(s *store.Store, x *store.Session, ids []string) {
+	if unlock, err := lockShared(s); err == nil {
+		defer unlock()
+	}
 	shared := loadSharedClaims(s)
 	for _, id := range ids {
 		t, err := s.Task(id)
@@ -134,6 +202,9 @@ func claimTasks(s *store.Store, x *store.Session, ids []string) {
 
 // releaseClaims drops a session's claims (sessionID "" drops any claim on the tasks).
 func releaseClaims(s *store.Store, sessionID string, ids []string) {
+	if unlock, err := lockShared(s); err == nil {
+		defer unlock()
+	}
 	shared := loadSharedClaims(s)
 	changed := false
 	for _, id := range ids {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lesismal/wd2law/internal/report"
@@ -57,6 +58,13 @@ func cmdSession(e *Env) error {
 		if cur := s.CurrentSession(); cur != "" && !a.Bool("force") {
 			return fmt.Errorf("%s %s", e.t("current session still open:", "当前 session 仍未结束："), cur+e.t(" (close it, or --force)", "（先 close，或加 --force）"))
 		}
+		// checking the claims and claiming must not interleave with another worktree's start
+		lk, err := lockShared(s)
+		if err != nil {
+			return err
+		}
+		unlock := sync.OnceFunc(lk)
+		defer unlock()
 		var tasks []*store.Task
 		shared := loadSharedClaims(s)
 		var stolen []*store.Claim
@@ -82,7 +90,7 @@ func cmdSession(e *Env) error {
 			}
 		}
 		intent := a.Str("msg")
-		x := &store.Session{Meta: s.NewMeta(store.NewSessionID(), "", store.SessOpen),
+		x := &store.Session{Meta: s.NewMeta(newSessionID(s), "", store.SessOpen),
 			Actor: s.Who.Actor(), Branch: s.Who.Branch}
 		x.Owner = s.MemberID()
 		s.AgentID()
@@ -116,6 +124,7 @@ func cmdSession(e *Env) error {
 		}
 		s.SetCurrentSession(x.ID)
 		claimTasks(s, x, x.Tasks)
+		unlock()
 		for _, c := range stolen {
 			_ = s.EmitMeta("task.claim", c.Task, c.By, s.MemberID(), "taken over from "+claimDesc(c), map[string]string{"from_session": c.Session, "session": x.ID})
 			e.printf("⚠ %s %s %s\n", c.Task, e.t("taken over from", "已从此处接手："), claimDesc(c))

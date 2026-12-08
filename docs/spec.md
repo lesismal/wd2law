@@ -68,7 +68,7 @@ Conventions wd2law itself reads (`project.yaml` `conventions`; not copied into t
 
 ## Claims, commits and record checks
 
-- `session start` claims its tasks. The claim is written to the task and to `<git common dir>/wd2law/claims.json`, so the repository's worktrees see each other before `.wd2law/` is committed. A live claim held by a session of another checkout makes `session start` fail unless `--steal` is given. A claim ends when the session closes, when the task is done or dropped, or after `claim_ttl` without session activity.
+- `session start` claims its tasks. The claim is written to the task and to `<git common dir>/wd2law/claims.json`, so the repository's worktrees see each other before `.wd2law/` is committed. A live claim held by a session of another checkout makes `session start` fail unless `--steal` is given. A claim ends when the session closes, when the task is done or dropped, or after `claim_ttl` without session activity. Worktrees check and write the claims under a lock (`<git common dir>/wd2law/shared.lock`), so two sessions starting at once cannot both claim one task; a lock left by a process that died is broken after 10 seconds.
 - Commits: `checkpoint` and `close` link the session's own commits (`start_commit..HEAD`, author = `git config user.email`, no merges, not only `.wd2law/` changes) to the session and its tasks. A commit counts as untracked when it is in none of those lists, has no `Wd2law-Task` trailer, and falls outside every session window (a window runs until 1 hour after the session closes). `wd2law task adopt` turns such commits into a finished task.
 - `wd2law doctor` record checks: L01 title, L02 dates, L03 done without evidence, L04 no acceptance criteria, L05 decision sections, L06 untracked commits, L07 stale. Rule ids are stable, and new rules get new ids.
 
@@ -97,7 +97,7 @@ Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <mem
 
 ## IDs
 
-Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>`; decisions `D001, …`.
+Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>` (the start time, moved on a second while another worktree of the repository has used it; the ids used are kept in `<git common dir>/wd2law/sessions.json`); decisions `D001, …`.
 
 ## State machines
 
