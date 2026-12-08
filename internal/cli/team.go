@@ -722,7 +722,16 @@ func writeBrief(e *Env, s *store.Store, lt *liveTeam, m *liveMember) string {
 	w("- %s\n", fmt.Sprintf(e.t("Commit your work on the task branch. Never commit .wd2law/, never merge into %s, never push: the lead merges.",
 		"在任务分支上提交你的工作。不要提交 .wd2law/，不要合并到 %s，不要 push：由主管合并。"), lt.Branch))
 	w("- %s\n", e.t("Record progress after each meaningful step: wd2law note \"what is now true\".", "每完成一步有意义的工作就记录进展：wd2law note \"现在已经成立的事实\"。"))
-	if m.Role == lt.first() {
+	one := oneTurn(s, lt)
+	if one {
+		if st := gitStatusShort(m.Worktree); st != "" {
+			w("- %s\n", e.t("Your worktree has uncommitted changes from your previous run: continue from them.", "你的 worktree 里有上次运行留下的未提交改动：从它们继续。"))
+		}
+	}
+	if one {
+		w("- %s\n", e.t("This run is for one task stage. When it is done: wd2law done \"summary\" (the first stage adds --check all; it runs build and tests and hands the task on); when a later stage does not pass: wd2law team review <task> --changes \"what to fix\". Then stop: wd2law starts you again when there is more.",
+			"这次运行只做一个任务阶段。完成后：wd2law done \"总结\"（第一阶段加 --check all，会运行构建和测试并把任务交给下一阶段）；后续阶段不通过：wd2law team review <任务> --changes \"需要修改什么\"。然后结束：有新工作时 wd2law 会再次启动你。"))
+	} else if m.Role == lt.first() {
 		w("- %s\n", e.t("When your stage of the task is done: wd2law done \"summary\" --check all (runs build and tests, hands the task on, then gives you your next task).",
 			"本阶段完成后：wd2law done \"总结\" --check all（运行构建和测试，把任务交给下一阶段，然后给你下一个任务）。"))
 	} else {
@@ -731,8 +740,12 @@ func writeBrief(e *Env, s *store.Store, lt *liveTeam, m *liveMember) string {
 	}
 	w("- %s\n", e.t("Questions or blockers: wd2law team msg lead \"...\" (or a teammate by id). Read messages: wd2law team inbox.",
 		"有问题或被阻塞：wd2law team msg lead \"...\"（或按 id 发给队友）。读消息：wd2law team inbox。"))
-	w("- %s\n", e.t("Stay inside your task's scope. When wd2law says you have no task, run `wd2law team inbox --wait 10m` once; if nothing comes, stop.",
-		"不要超出任务范围。wd2law 提示你没有任务时，运行一次 `wd2law team inbox --wait 10m`；仍然没有就结束。"))
+	if one {
+		w("- %s\n", e.t("Stay inside your task's scope. When wd2law says you have no task, stop.", "不要超出任务范围。wd2law 提示你没有任务时就结束。"))
+	} else {
+		w("- %s\n", e.t("Stay inside your task's scope. When wd2law says you have no task, run `wd2law team inbox --wait 10m` once; if nothing comes, stop.",
+			"不要超出任务范围。wd2law 提示你没有任务时，运行一次 `wd2law team inbox --wait 10m`；仍然没有就结束。"))
+	}
 	var team []string
 	for _, o := range lt.Members {
 		if o.Status != "stopped" {
@@ -1048,12 +1061,14 @@ func firstAssignment(lt *liveTeam, m *liveMember, free bool) *liveTask {
 			busy[o.Task] = true
 		}
 	}
+	var pick *liveTask
 	for _, t := range lt.Tasks {
-		if t.Stage == m.Role && t.Owners[m.Role] == "" && lt.depsDone(t) && !busy[t.ID] {
-			return t
+		if t.Stage == m.Role && t.Owners[m.Role] == "" && lt.depsDone(t) && !busy[t.ID] &&
+			(pick == nil || store.PrioRank(t.Prio) < store.PrioRank(pick.Prio)) {
+			pick = t
 		}
 	}
-	return nil
+	return pick
 }
 
 // leadTodo lists what waits on the lead.
@@ -1087,6 +1102,9 @@ func leadTodo(e *Env, s *store.Store, lt *liveTeam) []string {
 			continue
 		}
 		if m.Launch == "self" {
+			if lt.Open {
+				continue // the loop starts it
+			}
 			if m.Status != "new" || m.Launches > 0 {
 				out = append(out, fmt.Sprintf(e.t("%s has work (%s) but its agent is not running: `wd2law team wake %s`", "%s 有工作（%s）但它的 agent 没有在运行：`wd2law team wake %s`"), m.ID, t.ID, m.ID))
 			}
@@ -1095,7 +1113,7 @@ func leadTodo(e *Env, s *store.Store, lt *liveTeam) []string {
 				"%s（由你启动）有工作（%s）：让它运行 `wd2law team next`，或再次 `wd2law spawn %s`"), m.ID, t.ID, m.ID))
 		}
 	}
-	if len(lt.Tasks) > 0 && done == len(lt.Tasks) {
+	if len(lt.Tasks) > 0 && done == len(lt.Tasks) && !lt.Open {
 		out = append(out, e.t("every task is merged: `wd2law done \"summary\"` closes the team", "所有任务都已合并：`wd2law done \"总结\"` 结束团队"))
 	}
 	return out
@@ -1240,7 +1258,20 @@ func teamLines(e *Env, s *store.Store) []string {
 				active++
 			}
 		}
-		out = append(out, fmt.Sprintf("team %s · %s · %d %s · %s", lt.ID, oneLine(lt.Goal, 50), active, e.t("members", "名成员"), strings.Join(parts, " · ")))
+		line := fmt.Sprintf("team %s · %s · %d %s · %s", lt.ID, oneLine(lt.Goal, 50), active, e.t("members", "名成员"), strings.Join(parts, " · "))
+		if lt.Open {
+			st := e.t("loop driver not running: `wd2law loop`", "loop 驱动器未运行：`wd2law loop`")
+			switch L := loopOf(lt); {
+			case L.Stopped:
+				st = e.t("loop stopped", "loop 已停止")
+			case L.Paused:
+				st = e.t("loop paused", "loop 已暂停")
+			case runnerAlive(L):
+				st = e.t("loop running", "loop 运行中")
+			}
+			line += " · " + st
+		}
+		out = append(out, line)
 	}
 	return out
 }

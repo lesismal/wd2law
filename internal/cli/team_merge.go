@@ -105,7 +105,7 @@ func teamMerge(e *Env, s *store.Store, lt *liveTeam, ids []string) error {
 			done++
 		}
 	}
-	if done == len(lt.Tasks) {
+	if done == len(lt.Tasks) && !lt.Open {
 		e.printf("%s\n", e.t("every task is merged: `wd2law done \"summary\"` closes the team", "所有任务都已合并：`wd2law done \"总结\"` 结束团队"))
 	} else if merged > 0 {
 		e.printf("%d/%d %s\n", done, len(lt.Tasks), e.t("tasks merged", "个任务已合并"))
@@ -381,6 +381,9 @@ func teamClose(e *Env, s *store.Store, summary string) error {
 	leadSync(s)
 	if l, err := loadLive(s, lt.ID); err == nil {
 		lt = l
+	}
+	if L := lt.Loop; runnerAlive(L) || (L != nil && L.PID == os.Getpid()) {
+		return fmt.Errorf("%s", e.t("the loop's driver is running: `wd2law loop stop` first", "loop 的驱动器正在运行：请先 `wd2law loop stop`"))
 	}
 	var open []string
 	for _, t := range lt.Tasks {

@@ -144,6 +144,10 @@ func memberNext(e *Env, s *store.Store, lt *liveTeam, mid string, free bool) err
 		return err
 	}
 	if chosen == "" {
+		if oneTurn(s, lt) {
+			e.printf("%s\n", e.t("no task for you now: stop; the loop starts you again when there is one.", "现在没有分派给你的任务：结束即可；有任务时 loop 会再次启动你。"))
+			return nil
+		}
 		e.printf("%s\n", e.t("no task for you now: wait for one with `wd2law team inbox --wait 10m`; if nothing comes, stop.",
 			"现在没有分派给你的任务：用 `wd2law team inbox --wait 10m` 等待；仍然没有就结束。"))
 		return nil
@@ -379,6 +383,16 @@ func handOn(e *Env, s *store.Store, lt *liveTeam, mid, id, kind, note string, co
 		_ = s.Emit("session.checkpoint", x.ID, "", "", x.Last)
 		releaseClaims(s, x.ID, []string{id})
 	}
+	return turnEnd(e, s, lt, mid)
+}
+
+// turnEnd follows a member's finished stage: its next task, or, in a loop's
+// team, the end of this agent process (the loop starts the next one).
+func turnEnd(e *Env, s *store.Store, lt *liveTeam, mid string) error {
+	if oneTurn(s, lt) {
+		e.printf("%s\n", e.t("this turn is done: stop now; the loop starts your next one", "本轮已完成：现在结束；loop 会启动你的下一轮"))
+		return nil
+	}
 	return memberNext(e, s, lt, mid, false)
 }
 
@@ -467,7 +481,7 @@ func reviewVerdict(e *Env, s *store.Store, id string, approve bool, why string) 
 		_ = s.SaveSession(x)
 		releaseClaims(s, x.ID, []string{id})
 	}
-	return memberNext(e, s, lt, mid, false)
+	return turnEnd(e, s, lt, mid)
 }
 
 // sendBack returns a task to the first stage and tells its implementer; call inside updateLive.

@@ -23,3 +23,11 @@
 - review: read `git diff <integration>...HEAD` on the task branch; correctness, tests, readability, scope. Do not rewrite; pass or send back with concrete file:line notes.
 - test: add tests for the criteria and edge cases on the task branch, run them, commit them; pass or send back with the failing case.
 - Others: `conventions.team_role_<name>: "what this role does"`, and put the name in `--pipeline`.
+
+## Loop (a team with no lead agent)
+- `wd2law loop [M|task...] ["goal"]` creates an open team on `loop/TM<n>` (the checkout switches to it) and drives it: each tick applies members' work, records queued requirements, takes tasks of linked requirements into the team, merges what passed every stage, adds a member for each pipeline role that has work (`--roles impl:2,review` keeps more), and starts agents that have work. Tasks of high-priority requirements are picked first.
+- Each self-launched member does one task stage per process, then stops; the loop starts the next turn with a fresh brief (`conventions.team_turn_tasks=many` keeps the old behaviour). A turn with no submit, verdict, note or message is failed: retried after `team_retry` (1m, doubling); after `team_crash_limit` (3) failed turns the member is stopped, its task freed, and the role gets no new member until `wd2law loop resume`. A turn past `team_turn_timeout` (45m) is stopped.
+- It runs in the foreground (terminal, tmux, nohup) and waits without tokens; `--once` runs one tick, for cron or an agent's loop. One driver per team (`--once` included). `--for 8h` / `--until 08:00` stop it.
+- `wd2law loop status`, `pause`, `resume`, `stop [--now]`, `land [--into B]` (merge `loop/TM<n>` into the base branch in a temporary worktree, no push; only when the user says so).
+- What the loop cannot decide comes to the lead's inbox: requirements to split (`wd2law want link R<n> <tasks>`), members' questions, halted roles, a dirty lead checkout that blocks merging.
+- Requirements: `wd2law want "..." [--prio high]`, `want list`, `want link R<n> <tasks>`; members' `want` is queued and recorded by the loop.

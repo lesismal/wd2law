@@ -41,6 +41,12 @@ type liveTeam struct {
 	Log         []teamAct      `json:"log,omitempty"`
 	Applied     int            `json:"applied"`        // last activity the lead applied to its records
 	Read        map[string]int `json:"read,omitempty"` // reader → last message id read
+	// A loop's team (wd2law loop): open stays running when its tasks are merged.
+	Open   bool           `json:"open,omitempty"`
+	Base   string         `json:"base,omitempty"`   // the branch `loop land` merges the integration branch into
+	Roles  map[string]int `json:"roles,omitempty"`  // members the loop keeps per role
+	Loop   *loopState     `json:"loop,omitempty"`   // the driver's state
+	Intake []intakeReq    `json:"intake,omitempty"` // requirements members asked for, not yet recorded by the lead
 }
 
 type liveMember struct {
@@ -60,6 +66,13 @@ type liveMember struct {
 	PID      int      `json:"pid,omitempty"`
 	Started  string   `json:"started,omitempty"`
 	Launches int      `json:"launches,omitempty"`
+	// Turns (a loop's self-launched members run one task stage per process).
+	Progress int    `json:"progress,omitempty"`  // things done that move work on (submit, verdicts, notes, messages)
+	TurnFrom int    `json:"turn_from,omitempty"` // Progress when the running turn started
+	Fails    int    `json:"fails,omitempty"`     // turns in a row that ended without progress
+	Retry    string `json:"retry,omitempty"`     // not relaunched before this time
+	Kill     string `json:"kill,omitempty"`      // why the running turn was stopped: timeout | stopped
+	TurnTask string `json:"turn_task,omitempty"` // the task the loop started the running turn for
 }
 
 type liveTask struct {
@@ -75,6 +88,7 @@ type liveTask struct {
 	Rounds  int               `json:"rounds,omitempty"` // times sent back
 	Queued  string            `json:"queued,omitempty"` // entered the merge queue
 	Merged  string            `json:"merged,omitempty"` // merge commit
+	Prio    string            `json:"prio,omitempty"`   // its requirement's priority: free tasks are picked high first
 }
 
 // teamAct is one thing a member did, for the lead to record.
@@ -203,6 +217,9 @@ func (lt *liveTeam) act(m *liveMember, kind, task, from, to, note string) {
 			a.Actor = "agent:" + m.Agent
 		}
 		m.Beat = a.TS
+		if hasString(progressActs, kind) {
+			m.Progress++
+		}
 	} else {
 		a.Member = "lead"
 	}
@@ -430,6 +447,9 @@ func launchMember(s *store.Store, lt *liveTeam, m *liveMember) error {
 	if m.Launch != "self" || m.Status == "stopped" || m.running() {
 		return nil
 	}
+	if lt.Open && m.PID != 0 {
+		return nil // its last turn ended and the loop has not counted it yet: the loop starts the next one
+	}
 	n := 0
 	for _, o := range lt.Members {
 		if o != m && o.running() {
@@ -471,6 +491,7 @@ func launchMember(s *store.Store, lt *liveTeam, m *liveMember) error {
 	go func() { _ = cmd.Wait(); out.Close() }() // reap it while this process lives
 	m.PID, m.Started = cmd.Process.Pid, store.NowStr()
 	m.Launches++
+	m.TurnFrom, m.Kill = m.Progress, ""
 	if m.Status != "active" {
 		m.Status = "active"
 	}

@@ -76,12 +76,14 @@ wd2law status                # 进度概览
 wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
 wd2law team [M|任务] ["目标"]  # 带领团队：本 session 成为多个成员 session 的主管
 wd2law spawn <成员|角色>     # 团队中：由你自己的 agent 启动成员，而不是由 wd2law 启动
+wd2law loop [M|任务] ["目标"]  # 不需要主管 agent 的团队：由 wd2law 合并、补充角色、重启 agent
+wd2law want "需求"           # 把需求加入 loop 处理的队列
 wd2law load                  # 切换 agent 或账号后：把所有已注册项目加入 Claude 的 environment、Codex 的 project、DeepSeek Harness 的工作区
 ```
 
 在仓库内，于你的 agent 中：
 
-Claude Code 的 `/` 菜单只列出主命令和常用命令：`/wd2law`、`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`、`/wd2law-load`。`/wd2law <命令> [参数]` 可以调用其余任何命令（`/wd2law init`、`/wd2law report`、`/wd2law plan M2`），单独 `/wd2law` 显示当前进展。也可以直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
+Claude Code 的 `/` 菜单只列出主命令和常用命令：`/wd2law`、`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`、`/wd2law-loop`、`/wd2law-want`、`/wd2law-load`。`/wd2law <命令> [参数]` 可以调用其余任何命令（`/wd2law init`、`/wd2law report`、`/wd2law plan M2`），单独 `/wd2law` 显示当前进展。也可以直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
 
 | 命令 | 作用 |
 |---|---|
@@ -142,6 +144,20 @@ wd2law done "导出功能完成"                    # 结束团队：停止成�
 ```
 
 成员运行 `wd2law team join TM1 dev1`（由 wd2law 启动的成员直接 `wd2law start` 即可），在任务分支上提交，用 `wd2law done` 结束本阶段：任务交给下一个角色的成员，最后进入主管的合并队列。review 和测试成员用 `wd2law done` 通过，用 `wd2law team review <任务> --changes "..."` 退回。成员之间可以直接发消息（`wd2law team msg rev1 "..."`，默认抄送主管），也可以发给主管。计划只由主管写入：成员的进展在主管那边运行 wd2law 时记入记录。详见[团队参考](content/skills/wd2law/references/team.md)。
+
+### Loop：长时间运行的团队与需求队列
+
+`wd2law loop` 运行一个不需要主管 agent 的团队。驱动器是普通的循环（等待时不花 token）：合并通过所有阶段的任务，为有工作的角色添加成员，并启动它们的 agent，每个进程用新的简报只做一个任务阶段。失败的 agent 按退避重试，连续失败几次后暂停。工作合到 `loop/TM<n>`；你同意后用 `wd2law loop land` 合入你的分支。
+
+```bash
+wd2law want "CSV 导出" --prio high           # 需求 R1
+wd2law task add M3 "CSV 写入" --accept "..."; wd2law want link R1 M3-T01
+wd2law loop M3 --roles impl:2,review --for 8h   # 前台运行：放在终端、tmux 或 nohup 中
+wd2law loop status                          # 驱动器、轮次、需求、等待你处理的事
+wd2law loop stop; wd2law loop land          # 把 loop/TM1 合入原分支（不 push）
+```
+
+`wd2law loop --once` 只运行一个 tick，供 cron 或 agent 自己的循环调用。
 
 批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。
 

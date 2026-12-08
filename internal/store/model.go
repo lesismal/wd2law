@@ -125,7 +125,9 @@ type Task struct {
 	Commits []string `yaml:"commits,omitempty" json:"commits,omitempty"`
 	// Stage is the task's place in a team's pipeline (impl, review, test, merge…), set only while a team runs it.
 	Stage string `yaml:"stage,omitempty" json:"stage,omitempty"`
-	Body  string `yaml:"-" json:"-"`
+	// Req is the requirement (requests/<R>.md) the task was split from.
+	Req  string `yaml:"req,omitempty" json:"req,omitempty"`
+	Body string `yaml:"-" json:"-"`
 }
 
 // Claim is a session's hold on a task.

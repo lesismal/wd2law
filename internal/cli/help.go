@@ -15,6 +15,8 @@ var usageZh = map[string]string{
 	"start":     "[<任务>...] [\"意图\"]   开始工作；不指定任务则取下一个就绪任务（session start）",
 	"note":      "\"进展\"   记录当前 session 的进展（session checkpoint）",
 	"continue":  "[<任务>...]   接着工作：有当前 session 就继续，否则接续你最近一个打开或暂停的 session（session resume），都没有就开始下一个就绪任务",
+	"loop":      "[<M>|<任务>...] [\"目标\"] [--branch B] [--roles impl:2,review] [--agent A] [--model M] [--for 8h | --until 08:00] [--tick 30s] [--once] | status [--json] | stop [--now] | pause | resume | land [--into B]   不需要主管 agent 的团队：合并、补充成员、重启由 wd2law 完成；agent 只做任务阶段，每个进程一个；工作合到 loop/<TM>，直到你 land",
+	"want":      "\"<需求>\" [--prio high|normal|low] [--kind K] [--ms M] [--body T | --file F] | list [--status S] [--json] | show <R> | link <R> <任务>... | prio <R> high|normal|low | park <R> [\"原因\"] | drop <R> [\"原因\"] | reopen <R>   需求队列：添加需求；拆成任务后关联；运行中的 loop 接手关联的任务；任务都完成后需求完成",
 	"team":      "[<M>|<任务>...] [\"目标\"] [--mode team|router] [--pipeline impl,review,test] [--auto] [--branch B] [--roles impl:2,review] | add <角色> [--name N] [--task IDs] [--agent A] [--model M] [--host] | assign <任务> <成员> [--stage S] | status [--json] | msg <成员|lead|@all> \"内容\" [--re N] | inbox [--all] [--wait 10m] | next | review <任务> --approve | --changes \"原因\" | merge [<任务>...] [--dry-run] [--no-verify --reason T] | brief <成员> | wake <成员> | join <TM> <成员> | stop <成员> [--keep-worktree] | close [\"总结\"] [--force]   带领一个由多个 agent session 组成的团队：不带动作时开始（或恢复）主管 session；成员在各自的 worktree 中实现、review、测试任务；主管负责合并",
 	"spawn":     "<成员|角色> [--task IDs] [--name N] [--agent A] [--model M]   由你自己的 agent 启动团队成员（在成员的 worktree 中开子 agent 或新 session），而不是由 wd2law 在后台启动；输出要交给它的简报",
 	"init":      "[--name N] [--type T] [--lang zh|en] [--tz ZONE] [--desc D] [--stack a,b] [--agents claude,codex,...] [--conv key=val]... [--detect] [--json]   初始化项目",
@@ -103,6 +105,8 @@ var dailyHelp = map[string][2]string{
 	"clean":    {"archive closed and stale sessions, remove temp files", "归档已关闭和过期的会话，删除临时文件"},
 	"team":     {"[M|task] [\"goal\"]   lead a team: this session becomes the lead; members (impl, review, test…) work in their own worktrees; `team add <role>` starts one", "[M|任务] [\"目标\"]   带领团队：本 session 成为主管；成员（实现、review、测试…）在各自的 worktree 中工作；`team add <角色>` 启动成员"},
 	"spawn":    {"<member|role>   have your own agent start a team member (sub-agent / new session) instead of wd2law", "<成员|角色>   由你自己的 agent 启动团队成员（子 agent / 新 session），而不是由 wd2law 启动"},
+	"loop":     {"[M|task] [\"goal\"] [--for 8h]   run a team with no lead agent: wd2law merges, staffs roles and restarts agents; work lands on loop/<TM> until `loop land`", "[M|任务] [\"目标\"] [--for 8h]   不需要主管 agent 的团队：由 wd2law 合并、补充角色、重启 agent；工作合到 loop/<TM>，`loop land` 后进入主分支"},
+	"want":     {"\"requirement\" [--prio high]   add a requirement to the queue; `want link R1 <tasks>` after splitting it; `want list`", "\"需求\" [--prio high]   把需求加入队列；拆成任务后 `want link R1 <任务>`；`want list` 查看"},
 	"load":     {"[--agent claude,codex,dsh]   after switching agent or account: add every registered project to Claude environments, Codex projects and DeepSeek Harness workspaces", "[--agent claude,codex,dsh]   切换 agent 或账号后：把所有已注册项目加入 Claude 的 environment、Codex 的 project、DeepSeek Harness 的工作区"},
 }
 

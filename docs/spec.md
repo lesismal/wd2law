@@ -23,6 +23,7 @@ The project is found by walking up from the current directory to the nearest `.w
   sessions/archive/YYYY-MM/    closed sessions
   decisions/D<nnn>-<slug>.md   ADR
   teams/TM<n>.md               team (wd2law team), written by its lead
+  requests/R<n>.md             requirement (wd2law want)
   handoff.md                   last handoff (wd2law save)
   events/YYYY-MM.jsonl         append-only event log
   usage/YYYY-MM.jsonl          token usage, appended by everyone
@@ -101,13 +102,14 @@ Task body: `## Acceptance` list, then timestamped notes `- YYYY-MM-DD HH:MM <mem
 
 ## IDs
 
-Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>` (the start time, moved on a second while another worktree of the repository has used it; the ids used are kept in `<git common dir>/wd2law/sessions.json`); decisions `D001, …`; teams `TM1, …`; team members `dev1`, `rev1`, `qa1`, … (unique within a team).
+Milestones `M0, M1, …`; tasks `M1-T01, …`; sessions `S<yyyymmdd-hhmmss>` (the start time, moved on a second while another worktree of the repository has used it; the ids used are kept in `<git common dir>/wd2law/sessions.json`); decisions `D001, …`; requirements `R1, …` (from a counter in `<git common dir>/wd2law/requests.json`, so members' and the lead's never collide); teams `TM1, …`; team members `dev1`, `rev1`, `qa1`, … (unique within a team).
 
 ## State machines
 
 - milestone: `planned → active → done | dropped` — automatic: first task started → active; all tasks done/dropped → done; a task reopened → active.
 - task: `todo → doing → review → done`, plus `blocked`, `dropped`. Entering doing stamps `started_at` and defaults owner/assignee to the actor's human; done stamps `finished_at` and `actual`.
 - session: `open ⇄ paused → closed → archived`. One current session per checkout.
+- requirement: `new → planned → done`; also `planning`, `parked`, `rejected` (`want park|drop`, `want reopen` back). `want link` makes it planned; it is done once every linked task is done (dropped ones aside, at least one done).
 - team: `running → closed`. A task in a team moves through the pipeline's stages, then `merge` (waiting for the lead) and `done` (merged); a later stage, or a failed merge, sends it back to the first stage.
 - decision: `proposed → accepted → superseded`.
 
@@ -130,7 +132,7 @@ The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific e
 
 ## Events
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`, `team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close` (`meta.team`, `meta.member`; members' are written by the lead with the member's time and actor). Reports derive contributions from events and session durations; the team page counts each team's `team.*` events (by `meta.team` and `meta.member`) and its lead's and members' sessions and usage. Events imported from history carry their own time (see History).
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`, `want.add|link|prio|park|drop|reopen|done`, `loop.start|stop|pause|resume|halt|land`, `team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close` (`meta.team`, `meta.member`; members' are written by the lead with the member's time and actor). Reports derive contributions from events and session durations; the team page counts each team's `team.*` events (by `meta.team` and `meta.member`) and its lead's and members' sessions and usage. Events imported from history carry their own time (see History).
 
 ## Token usage
 
@@ -166,6 +168,17 @@ Cost: optional `pricing: {<model prefix>: {in, out, cache_read, cache_write}}` i
 - Launching: `team add` starts a member's agent in the background with `conventions.team_launch_<agent>` or `team_launch` (placeholders `{brief}`, `{dir}`, `{team}`, `{member}`, `{agent}`, `{model}`; built-in for claude-code and codex, without any permission bypass), in the worktree, with `WD2LAW_TEAM` and `WD2LAW_MEMBER` set, at most `conventions.team_max_parallel` (default 3) at once. A member is started again when work or a message reaches it and its agent is not running. `wd2law spawn` (launch `host`) leaves starting it to the lead's own agent.
 - Messages go to a member, `lead` or `@all`; with `conventions.team_cc` (default true) the lead gets a copy of messages between members.
 - `done` in a member's checkout ends its stage: clean tree, no `.wd2law/` change on the branch, commits ahead (first stage), acceptance confirmed (first stage), verify; then the task goes to the next stage's member or to `merge`. `team merge` merges with `--no-ff` in dependency order and verifies; on a conflict it aborts, on a failed verify it resets the integration branch to before that merge (`git reset --keep`), and either way the task goes back to its first stage with the reason. A merged task is done, with its commits and the merge commit.
+
+## Loop
+
+`wd2law loop [M|task...] ["goal"]` runs a team with no lead agent: the driver (a plain loop in the lead's checkout, the team's only record writer) does what is deterministic, and agents only do task stages.
+
+- Record `requests/R<n>.md`: common fields plus `prio` (`high` | `normal` | `low`), `kind`, `ms`, `tasks` (linked tasks), `source` (who asked; `TM<n>/<member>` for a member); the body is the requirement. Tasks get `req`. A member's `want` goes to the live `intake` and the driver records it.
+- Without a team, `loop` starts one with `--auto`, open (`open: true`: it does not ask to close when its tasks are merged), on a new integration branch `loop/TM<n>` cut from the current branch, which becomes `base`. With a team led here, it takes it over.
+- A tick: apply members' activity; turns (below); stop if asked or past `--for`/`--until`; unless paused: record intake, take the tasks of planned requirements into the team (with their priority), merge (`team merge`, when the lead's checkout is clean on the integration branch), close finished requirements, add a member for each pipeline role whose ready work outnumbers its members, up to `--roles role:n` (default 1), and start every self-launched member that has work. The driver waits `--tick` (30s) or until the team's live state changes; `--once` runs a single tick.
+- Turns: in an open team a self-launched member does one task stage per process (`conventions.team_turn_tasks=many` turns that off). A turn that ends with no `submit`, `approve`, `changes`, `note` or `msg` failed: the member is retried after `team_retry` (1m) doubled per failure; after `team_crash_limit` (3) in a row it is stopped, its tasks freed, and its role halted (no new member) until `loop resume`. A turn running past `team_turn_timeout` (45m) is stopped. Each turn is a line of `turns.jsonl`: `{member, role, task, started, ended, progress, end: exit|timeout|stopped}`.
+- Live state adds to `team.json`: `open`, `base`, `roles`, `intake`, and `loop` (`pid`, `host`, `started`, `beat`, `ticks`, `until`, `agent`, `model`, `paused`, `stop`, `stopped`, `halted`, `told`, `merged`, `turns`); members get `progress`, `turn_from`, `fails`, `retry`, `kill`, `turn_task`; tasks get `prio`. One driver runs a team at a time: another `loop` is refused while the recorded pid lives (or, from another host, while its beat is under 2 minutes old).
+- `loop land [--into B]` merges the integration branch into `base` with `--no-ff` in a temporary worktree, then fast-forwards the integration branch to it; never pushes. `team close` (`done`) is refused while a driver runs.
 
 ## Time
 

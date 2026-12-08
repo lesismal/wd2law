@@ -76,12 +76,14 @@ wd2law status                # progress overview
 wd2law clean                 # archive closed and stale sessions, remove temp files
 wd2law team [M|task] ["goal"]  # lead a team: this session becomes the lead of member sessions
 wd2law spawn <member|role>   # in a team: have your own agent start a member instead of wd2law
+wd2law loop [M|task] ["goal"]  # run a team with no lead agent: wd2law merges, staffs roles, restarts agents
+wd2law want "requirement"    # add a requirement to the queue the loop works through
 wd2law load                  # after switching agent or account: add every registered project to Claude environments, Codex projects, DeepSeek Harness workspaces
 ```
 
 In your agent, inside a repo:
 
-Claude Code's `/` menu lists only the main command and the daily ones: `/wd2law`, `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`, `/wd2law-load`. `/wd2law <command> [args]` runs any other command (`/wd2law init`, `/wd2law report`, `/wd2law plan M2`), and `/wd2law` alone shows where you are. You can also ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
+Claude Code's `/` menu lists only the main command and the daily ones: `/wd2law`, `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`, `/wd2law-loop`, `/wd2law-want`, `/wd2law-load`. `/wd2law <command> [args]` runs any other command (`/wd2law init`, `/wd2law report`, `/wd2law plan M2`), and `/wd2law` alone shows where you are. You can also ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
 
 | command | what it does |
 |---|---|
@@ -142,6 +144,20 @@ wd2law done "export shipped"                # closes the team: members stopped, 
 ```
 
 Members run `wd2law team join TM1 dev1` (or just `wd2law start` when wd2law launched them), commit on their task branch and finish their stage with `wd2law done`: the task moves on to the next role's member, and finally to the lead's merge queue. Reviewers and testers pass with `wd2law done` or send back with `wd2law team review <task> --changes "..."`. Members message each other directly (`wd2law team msg rev1 "..."`, copied to the lead) or the lead. Only the lead writes the plans: members' progress reaches its records whenever wd2law runs there. Details: [team reference](content/skills/wd2law/references/team.md).
+
+### Loop: long-running teams and a requirement queue
+
+`wd2law loop` runs a team without a lead agent. The driver is a plain loop (no tokens while it waits): it merges what passed every stage, adds members for roles that have work, and starts their agents, each process doing one task stage with a fresh brief. Failing agents are retried with backoff and halted after a few failed turns. Work lands on `loop/TM<n>`; `wd2law loop land` merges it into your branch when you say so.
+
+```bash
+wd2law want "CSV export" --prio high        # requirement R1
+wd2law task add M3 "CSV writer" --accept "..."; wd2law want link R1 M3-T01
+wd2law loop M3 --roles impl:2,review --for 8h   # foreground: run it in a terminal, tmux or nohup
+wd2law loop status                          # driver, turns, requirements, what waits on you
+wd2law loop stop; wd2law loop land          # merge loop/TM1 into the base branch (no push)
+```
+
+`wd2law loop --once` runs a single tick, for cron or an agent's own loop.
 
 Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)).
 

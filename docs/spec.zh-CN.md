@@ -23,6 +23,7 @@
   sessions/archive/YYYY-MM/    已关闭的 session
   decisions/D<nnn>-<slug>.md   ADR
   teams/TM<n>.md               团队（wd2law team），只由主管写入
+  requests/R<n>.md             需求（wd2law want）
   handoff.md                   最近一次交接（wd2law save）
   events/YYYY-MM.jsonl         只追加的事件日志
   usage/YYYY-MM.jsonl          token 用量，所有人追加
@@ -100,7 +101,7 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 
 ## ID
 
-里程碑 `M0, M1, …`；任务 `M1-T01, …`；session `S<yyyymmdd-hhmmss>`（开始时间；若同一仓库的其他 worktree 已用过，则顺延一秒，用过的 id 记在 `<git common dir>/wd2law/sessions.json`）；决策 `D001, …`；团队 `TM1, …`；团队成员 `dev1`、`rev1`、`qa1`…（在团队内唯一）。
+里程碑 `M0, M1, …`；任务 `M1-T01, …`；session `S<yyyymmdd-hhmmss>`（开始时间；若同一仓库的其他 worktree 已用过，则顺延一秒，用过的 id 记在 `<git common dir>/wd2law/sessions.json`）；决策 `D001, …`；需求 `R1, …`（取自 `<git common dir>/wd2law/requests.json` 中的计数器，成员和主管的编号不会冲突）；团队 `TM1, …`；团队成员 `dev1`、`rev1`、`qa1`…（在团队内唯一）。
 
 ## 状态机
 
@@ -129,7 +130,7 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 
 ## 事件
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`、`team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close`（`meta.team`、`meta.member`；成员的事件由主管写入，保留成员的时间和 actor）。报告根据事件和 session 时长计算贡献；团队页按 `meta.team` 和 `meta.member` 统计各团队的 `team.*` 事件，以及主管和成员的 session 与 token 用量。从历史导入的事件带有它们自己的时间（见“历史”）。
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`、`want.add|link|prio|park|drop|reopen|done`、`loop.start|stop|pause|resume|halt|land`、`team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close`（`meta.team`、`meta.member`；成员的事件由主管写入，保留成员的时间和 actor）。报告根据事件和 session 时长计算贡献；团队页按 `meta.team` 和 `meta.member` 统计各团队的 `team.*` 事件，以及主管和成员的 session 与 token 用量。从历史导入的事件带有它们自己的时间（见“历史”）。
 
 ## Token 用量
 
@@ -165,6 +166,17 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 - 启动：`team add` 用 `conventions.team_launch_<agent>` 或 `team_launch`（占位符 `{brief}`、`{dir}`、`{team}`、`{member}`、`{agent}`、`{model}`；claude-code 和 codex 有内置默认值，不带任何跳过权限确认的参数）在 worktree 中后台启动成员的 agent，并设置 `WD2LAW_TEAM`、`WD2LAW_MEMBER`，同时最多 `conventions.team_max_parallel`（默认 3）个。有工作或消息到达而成员的 agent 没有运行时，会再次启动它。`wd2law spawn`（launch 为 `host`）把启动交给主管自己的 agent。
 - 消息发给某个成员、`lead` 或 `@all`；`conventions.team_cc`（默认 true）时成员之间的消息抄送主管。
 - 成员工作目录中的 `done` 结束本阶段：工作区干净、分支上没有 `.wd2law/` 改动、有新提交（第一阶段）、验收标准已确认（第一阶段）、验证通过；然后任务交给下一阶段的成员或进入 `merge`。`team merge` 按依赖顺序用 `--no-ff` 合并并验证；冲突时中止合并，验证失败时把集成分支回退到这次合并之前（`git reset --keep`），两种情况都把任务连同原因退回第一阶段。合并成功的任务标记为 done，并记录它的提交和合并提交。
+
+## Loop
+
+`wd2law loop [M|任务...] ["目标"]` 运行一个不需要主管 agent 的团队：驱动器（在主管工作目录中运行的普通循环，团队记录的唯一写入者）做确定性的事，agent 只做任务阶段。
+
+- 记录 `requests/R<n>.md`：公共字段加上 `prio`（`high` | `normal` | `low`）、`kind`、`ms`、`tasks`（关联的任务）、`source`（提出者；成员为 `TM<n>/<成员>`）；正文是需求内容。任务新增 `req`。成员的 `want` 进入实时状态的 `intake`，由驱动器写成记录。需求状态：`new → planned → done`，另有 `planning`、`parked`、`rejected`（`want park|drop`，`want reopen` 恢复）。`want link` 使其变为 planned；所有关联任务完成后（放弃的除外，至少完成一个）变为 done。
+- 没有团队时，`loop` 以 `--auto` 创建一个开放式团队（`open: true`：任务全部合并后不提示结束），集成分支是从当前分支切出的新分支 `loop/TM<n>`，当前分支记为 `base`。这里已有主管带领的团队时，直接接管。
+- 一个 tick：应用成员的动作；处理轮次（见下）；收到停止请求或超过 `--for`/`--until` 时停止；未暂停时：记录 intake，把 planned 需求的任务（连同优先级）加入团队，合并（`team merge`，要求主管工作目录在集成分支上且干净），完成已结束的需求，为就绪工作多于成员数的流水线角色添加成员（上限 `--roles 角色:n`，默认 1），启动所有有工作的自启动成员。驱动器等待 `--tick`（30s）或团队实时状态变化；`--once` 只运行一个 tick。
+- 轮次：开放式团队中，自启动成员每个进程只做一个任务阶段（`conventions.team_turn_tasks=many` 关闭）。轮次结束时没有 `submit`、`approve`、`changes`、`note` 或 `msg` 即为失败：在 `team_retry`（1m，每次失败翻倍）后重试；连续 `team_crash_limit`（3）次后停止该成员、释放它的任务，并暂停为该角色添加成员，直到 `loop resume`。运行超过 `team_turn_timeout`（45m）的轮次会被停止。每个轮次在 `turns.jsonl` 中记一行：`{member, role, task, started, ended, progress, end: exit|timeout|stopped}`。
+- 实时状态 `team.json` 新增：`open`、`base`、`roles`、`intake` 和 `loop`（`pid`、`host`、`started`、`beat`、`ticks`、`until`、`agent`、`model`、`paused`、`stop`、`stopped`、`halted`、`told`、`merged`、`turns`）；成员新增 `progress`、`turn_from`、`fails`、`retry`、`kill`、`turn_task`；任务新增 `prio`。一个团队同时只有一个驱动器：记录的 pid 仍存活时（来自其他主机时，心跳不到 2 分钟时）拒绝另一个 `loop`。
+- `loop land [--into B]` 在临时 worktree 中把集成分支 `--no-ff` 合并进 `base`，再把集成分支快进到它；不会 push。驱动器运行时拒绝 `team close`（`done`）。
 
 ## 时间
 
