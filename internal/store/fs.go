@@ -150,7 +150,8 @@ func WriteFileRaw(path string, b []byte) error {
 		err = os.Chmod(tmp, 0o644)
 	}
 	if err == nil {
-		err = os.Rename(tmp, path)
+		// Windows refuses to replace a file another process is reading
+		err = retryBusy(func() error { return os.Rename(tmp, path) })
 	}
 	if err != nil {
 		_ = os.Remove(tmp)

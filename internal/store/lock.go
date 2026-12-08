@@ -3,10 +3,14 @@ package store
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -67,7 +71,7 @@ func Lock(path string) (func(), error) {
 			heldMu.Unlock()
 			return func() { unlock(path) }, nil
 		}
-		if !os.IsExist(err) {
+		if !os.IsExist(err) && !windowsBusy(err) {
 			return nil, err
 		}
 		breakStale(path)
@@ -92,8 +96,29 @@ func unlock(path string) {
 	delete(held, path)
 	// remove the file only while it is still ours (it may have been broken as stale)
 	if b, err := os.ReadFile(path); err == nil && tokenOf(b) == h.token {
-		_ = os.Remove(path)
+		_ = retryBusy(func() error { return os.Remove(path) })
 	}
+}
+
+// windowsBusy reports an error Windows gives for a file another process has
+// open or is deleting (access denied, sharing violation), where Unix would
+// succeed or report that the file exists: the operation may be retried.
+func windowsBusy(err error) bool {
+	if runtime.GOOS != "windows" || err == nil {
+		return false
+	}
+	const errorSharingViolation = syscall.Errno(32) // ERROR_SHARING_VIOLATION
+	return errors.Is(err, fs.ErrPermission) || errors.Is(err, errorSharingViolation)
+}
+
+// retryBusy runs op again for up to a second while Windows reports the file busy.
+func retryBusy(op func() error) error {
+	err := op()
+	for i := 0; i < 100 && windowsBusy(err); i++ {
+		time.Sleep(10 * time.Millisecond)
+		err = op()
+	}
+	return err
 }
 
 // breakStale removes path if it is older than LockStale. It moves the file

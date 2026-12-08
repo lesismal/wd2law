@@ -9,6 +9,7 @@ import (
 func TestPortable(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	if r, err := filepath.EvalSymlinks(home); err == nil {
 		home = r
 	}
@@ -17,7 +18,7 @@ func TestPortable(t *testing.T) {
 		root + "/internal/a.go":                 "internal/a.go",
 		"see " + root + ".":                     "see ..",
 		`"refs": ["` + root + `"]`:              `"refs": ["."]`,
-		root + "2/x.go":                         "~/src/app2/x.go", // a sibling repo is not this project
+		root + "2/x.go":                         "~/" + filepath.Join("src", "app2") + "/x.go", // a sibling repo is not this project
 		home + "/notes/todo.md":                 "~/notes/todo.md",
 		"/Users/bob/work/app/main.go":           "~/work/app/main.go",
 		"/home/carol/app/x and /usr/bin/go":     "~/app/x and /usr/bin/go",
