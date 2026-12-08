@@ -106,6 +106,12 @@ func cmdReport(e *Env) error {
 					err = write("tokens.csv", tb.Bytes())
 				}
 			}
+			if err == nil && len(d.Teams) > 0 {
+				var tb bytes.Buffer
+				if err = report.TeamsCSV(&tb, d); err == nil {
+					err = write("teams.csv", tb.Bytes())
+				}
+			}
 		case "json":
 			var buf bytes.Buffer
 			sub := &Env{Out: &buf}

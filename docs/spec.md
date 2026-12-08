@@ -128,7 +128,7 @@ The agent comes from `--agent`, `$WD2LAW_AGENT`, `$AI_AGENT` or agent-specific e
 
 ## Events
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`, `team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close` (`meta.team`, `meta.member`; members' are written by the lead with the member's time and actor). Reports derive contributions from events and session durations. Events imported from history carry their own time (see History).
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` — `by` is the human member, `actor` is `human` or `agent:<name>`, `meta` (optional) holds details such as `verify`, `verify_reason`, `checked`, `commit`, `commits`. Kinds: `project.init|update`, `ms.add|update|status`, `task.add|update|status|adopt|claim`, `session.start|checkpoint|resume|status|close`, `decision.add|status`, `verify`, `commit`, `save`, `report`, `security.scan|finding`, `team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close` (`meta.team`, `meta.member`; members' are written by the lead with the member's time and actor). Reports derive contributions from events and session durations; the team page counts each team's `team.*` events (by `meta.team` and `meta.member`) and its lead's and members' sessions and usage. Events imported from history carry their own time (see History).
 
 ## Token usage
 

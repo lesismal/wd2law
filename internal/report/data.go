@@ -130,6 +130,7 @@ type Data struct {
 	Decisions   int               `json:"decisions"`
 	Summary     string            `json:"summary,omitempty"` // agent-written narrative (optional)
 	Tokens      *TokenStats       `json:"tokens,omitempty"`
+	Teams       []TeamRow         `json:"teams,omitempty"`
 }
 
 // TokenStats is token usage along several dimensions.
@@ -345,6 +346,11 @@ func Compute(s *store.Store, f Filter) (*Data, error) {
 			}
 		}
 	}
+	var recs []usage.Record
+	if d.Tokens != nil {
+		recs = d.Tokens.Records
+	}
+	d.Teams = teamRows(s, f, tasks, sessions, events, recs)
 	n := len(events)
 	from := n - 12
 	if from < 0 {

@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -282,6 +284,52 @@ func TestTeamPipeline(t *testing.T) {
 		if !strings.Contains(log, k) {
 			t.Fatalf("log missing %s:\n%s", k, log)
 		}
+	}
+
+	// the report has a team page: tasks, rounds and what each member did
+	h.run("2026-12-08T11:42", "report", "--format", "html,md,csv,json")
+	dir := filepath.Join(h.root, ".wd2law", "reports", "2026-12-08")
+	var rep struct {
+		Teams []struct {
+			ID, Status                      string
+			Tasks, Merged, Changes, Minutes int
+			Stages                          []struct {
+				Stage string
+				N     int
+			}
+			Members []struct {
+				ID, Role                                     string
+				Sessions, Submits, Approves, Changes, Merges int
+			}
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "report.json"))
+	if err != nil || json.Unmarshal(b, &rep) != nil || len(rep.Teams) != 1 {
+		t.Fatalf("report.json teams: %v %s", err, b)
+	}
+	tm := rep.Teams[0]
+	if tm.ID != "TM1" || tm.Status != store.TeamClosed || tm.Tasks != 3 || tm.Merged != 3 || tm.Changes != 2 || tm.Minutes != 100 {
+		t.Fatalf("team row = %+v", tm)
+	}
+	if len(tm.Stages) != 1 || tm.Stages[0].Stage != "done" || tm.Stages[0].N != 3 {
+		t.Fatalf("stages = %+v", tm.Stages)
+	}
+	got := map[string]string{}
+	for _, m := range tm.Members {
+		got[m.ID] = fmt.Sprintf("%s s%d sub%d ok%d ch%d m%d", m.Role, m.Sessions, m.Submits, m.Approves, m.Changes, m.Merges)
+	}
+	want := map[string]string{"lead": "lead s1 sub0 ok0 ch1 m3", "dev1": "impl s1 sub5 ok0 ch0 m0", "rev1": "review s1 sub0 ok4 ch1 m0"}
+	for id, w := range want {
+		if got[id] != w {
+			t.Fatalf("member %s = %q, want %q (all: %v)", id, got[id], w, got)
+		}
+	}
+	html, _ := os.ReadFile(filepath.Join(dir, "report.html"))
+	md, _ := os.ReadFile(filepath.Join(dir, "report.md"))
+	csv, _ := os.ReadFile(filepath.Join(dir, "teams.csv"))
+	if !strings.Contains(string(html), "TM1 · export everything") || !strings.Contains(string(md), "### TM1 · export everything") ||
+		!strings.Contains(string(csv), "TM1,export everything,closed,team,impl;review") {
+		t.Fatalf("team page missing:\n%s\n%s", md, csv)
 	}
 }
 

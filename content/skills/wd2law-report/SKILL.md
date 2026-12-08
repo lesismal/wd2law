@@ -13,7 +13,7 @@ All numbers and charts come from `wd2law report`; you only write the narrative.
 5. Give the user the paths and how to use them:
    - `report.html`: self-contained 16:9 deck — ←/→ to page, F fullscreen, T light/dark, P print to PDF.
    - `*.svg`: one chart each (flow, gantt, burndown, status, people) — drag into PowerPoint/Keynote.
-   - `report.md`: tables + Mermaid for README/PR/wiki; `tasks.csv`, `tokens.csv`: open in Excel.
-   - The deck has a token-usage slide (by person, agent, module, per day) and a token column per task when usage was recorded.
+   - `report.md`: tables + Mermaid for README/PR/wiki; `tasks.csv`, `tokens.csv`, `teams.csv` (one row per team member): open in Excel.
+   - The deck has a token-usage slide (by person, agent, module, per day) and a token column per task when usage was recorded, and a page per team (`wd2law team`): pipeline, tasks per stage, merges, tasks sent back, and each member's sessions, time, hand-offs, approvals and tokens.
 
 In `.wd2law/project.yaml`: `brand: {primary: "#hex", logo: "url"}` for colors; `modules: {api: ["server/**"]}` to name code modules; `pricing: {model-prefix: {in: 3, out: 15, cache_read: 0.3}}` (USD per 1M tokens) for cost estimates. Only add pricing the user provides.

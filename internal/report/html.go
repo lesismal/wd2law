@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/lesismal/wd2law/internal/store"
 	"github.com/lesismal/wd2law/internal/usage"
 )
 
@@ -85,7 +86,8 @@ setTimeout(function(){document.getElementById('hint').classList.add('off')},4000
 `
 
 var pillVar = map[string]string{"done": "--done", "doing": "--doing", "active": "--doing", "review": "--review",
-	"todo": "--todo", "planned": "--todo", "blocked": "--blocked", "dropped": "--todo"}
+	"todo": "--todo", "planned": "--todo", "blocked": "--blocked", "dropped": "--todo", "running": "--doing", "closed": "--done",
+	"idle": "--todo", "queued": "--blocked", "stopped": "--todo", "new": "--todo"}
 
 func pill(l Labels, status string, overdue bool) string {
 	v := pillVar[status]
@@ -317,6 +319,9 @@ func HTML(d *Data) string {
 		k.close()
 	}
 
+	// 6c. teams
+	teamSlides(k, d, l)
+
 	// 7. risks
 	k.open(l["risks"], l["risks"])
 	var cards []string
@@ -404,6 +409,106 @@ func HTML(d *Data) string {
 		`<title>%s · %s</title><style>%s</style></head><body><div id="stage">%s</div><div id="nav"><div></div></div>`+
 		`<div id="hint">← → · F · T · P</div><script>%s</script></body></html>`,
 		"zh-CN", e(d.Project), e(l["report"]), fmt.Sprintf(deckCSS, accent), body, deckJS)
+}
+
+// maxTeamSlides caps the team pages: running teams first, then the newest closed ones.
+const (
+	maxTeamSlides = 6
+	teamRowsPer   = 8
+)
+
+var stageVar = []string{"--doing", "--review", "--blocked", "--accent", "--late"}
+
+// teamSlides adds one page per team: its pipeline, where its tasks are, and what each member did.
+func teamSlides(k *deck, d *Data, l Labels) {
+	var show []TeamRow
+	for i := len(d.Teams) - 1; i >= 0; i-- {
+		if d.Teams[i].Status != "closed" {
+			show = append(show, d.Teams[i])
+		}
+	}
+	for i := len(d.Teams) - 1; i >= 0; i-- {
+		if d.Teams[i].Status == "closed" {
+			show = append(show, d.Teams[i])
+		}
+	}
+	if len(show) > maxTeamSlides {
+		show = show[:maxTeamSlides]
+	}
+	for _, t := range show {
+		color := map[string]string{stageMerge: "var(--accent)", stageDone: "var(--done)"}
+		for i, st := range t.Pipeline {
+			if _, ok := color[st]; !ok {
+				color[st] = "var(" + stageVar[i%len(stageVar)] + ")"
+			}
+		}
+		for p := 0; p == 0 || p < len(t.Members); p += teamRowsPer {
+			title := t.ID + " · " + trunc(t.Goal, 40)
+			if len(t.Members) > teamRowsPer {
+				title += fmt.Sprintf(" (%d/%d)", p/teamRowsPer+1, (len(t.Members)+teamRowsPer-1)/teamRowsPer)
+			}
+			k.open(l["team"], title)
+			flow := append(append([]string{}, t.Pipeline...), stageMerge, stageDone)
+			var names []string
+			for _, st := range flow {
+				names = append(names, l.St(st))
+			}
+			fmt.Fprintf(&k.b, `<p class="sub rise" style="margin:-10px 0 16px;font-size:16px">%s · %s %s · %s · <span class="mono">%s</span> · %s</p>`,
+				pill(l, t.Status, false), e(l["mode"]), e(t.Mode), e(strings.Join(names, " → ")), e(t.Branch), e(orDash(store.FmtMinutes(t.Minutes))))
+			k.b.WriteString(`<div class="row" style="margin-bottom:14px">`)
+			k.b.WriteString(kpiText(fmt.Sprint(t.Tasks), l["tasks"], "var(--accent)"))
+			k.b.WriteString(kpiText(fmt.Sprint(t.Merged), l["merged"], "var(--done)"))
+			k.b.WriteString(kpiText(fmt.Sprint(t.Changes), l["sent_back"], "var(--blocked)"))
+			k.b.WriteString(kpiText(fmt.Sprint(len(t.Members)-1), l["members"], "var(--doing)"))
+			if t.Tokens > 0 {
+				k.b.WriteString(kpiText(usage.Human(t.Tokens), l["tok"], "var(--review)"))
+			}
+			k.b.WriteString(`</div>`)
+			if t.Tasks > 0 {
+				k.b.WriteString(`<div class="rise" style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--track)">`)
+				for _, sc := range t.Stages {
+					c := color[sc.Stage]
+					if c == "" {
+						c = "var(--todo)"
+					}
+					fmt.Fprintf(&k.b, `<div class="grow" title="%s %d" style="width:%.2f%%;background:%s"></div>`, e(l.St(sc.Stage)), sc.N, float64(sc.N)*100/float64(t.Tasks), c)
+				}
+				k.b.WriteString(`</div><div class="legend" style="margin:8px 0 14px">`)
+				for _, sc := range t.Stages {
+					c := color[sc.Stage]
+					if c == "" {
+						c = "var(--todo)"
+					}
+					fmt.Fprintf(&k.b, `<span><i style="background:%s"></i>%s %d</span>`, c, e(l.St(sc.Stage)), sc.N)
+				}
+				k.b.WriteString(`</div>`)
+			}
+			tokTH := ""
+			if t.Tokens > 0 {
+				tokTH = "<th>" + e(l["tok"]) + "</th>"
+			}
+			fmt.Fprintf(&k.b, `<div class="card rise"><table><tr><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th>%s</tr>`,
+				l["member"], l["role"], l["agent_model"], l["status"], l["sess"], l["time"], l["submits"], l["approves"], l["sent_back"], tokTH)
+			end := p + teamRowsPer
+			if end > len(t.Members) {
+				end = len(t.Members)
+			}
+			for _, m := range t.Members[p:end] {
+				st := ""
+				if m.Status != "" {
+					st = pill(l, m.Status, false)
+				}
+				tokTD := ""
+				if t.Tokens > 0 {
+					tokTD = `<td class="mono">` + tokOrDash(m.Tokens) + `</td>`
+				}
+				fmt.Fprintf(&k.b, `<tr><td class="mono">%s</td><td>%s</td><td>%s</td><td>%s</td><td class="mono">%d</td><td class="mono">%s</td><td class="mono">%d</td><td class="mono">%d</td><td class="mono">%d</td>%s</tr>`,
+					e(m.ID), e(l.St(m.Role)), e(trunc(agentModel(m), 26)), st, m.Sessions, store.FmtMinutes(m.Minutes), m.Submits, m.Approves, m.Changes, tokTD)
+			}
+			k.b.WriteString(`</table></div>`)
+			k.close()
+		}
+	}
 }
 
 func tokOrDash(n int64) string {

@@ -127,7 +127,7 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 
 ## 事件
 
-`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`、`team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close`（`meta.team`、`meta.member`；成员的事件由主管写入，保留成员的时间和 actor）。报告根据事件和 session 时长计算贡献。从历史导入的事件带有它们自己的时间（见“历史”）。
+`{ts, by, actor, branch, kind, id, from, to, note, meta}` —— `by` 是人类成员，`actor` 是 `human` 或 `agent:<name>`，`meta`（可选）存放 `verify`、`verify_reason`、`checked`、`commit`、`commits` 等细节。类型：`project.init|update`、`ms.add|update|status`、`task.add|update|status|adopt|claim`、`session.start|checkpoint|resume|status|close`、`decision.add|status`、`verify`、`commit`、`save`、`report`、`security.scan|finding`、`team.start|add|assign|join|pickup|submit|approve|changes|note|msg|merge|stop|close`（`meta.team`、`meta.member`；成员的事件由主管写入，保留成员的时间和 actor）。报告根据事件和 session 时长计算贡献；团队页按 `meta.team` 和 `meta.member` 统计各团队的 `team.*` 事件，以及主管和成员的 session 与 token 用量。从历史导入的事件带有它们自己的时间（见“历史”）。
 
 ## Token 用量
 

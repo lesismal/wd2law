@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/lesismal/wd2law/internal/store"
 	"github.com/lesismal/wd2law/internal/usage"
 )
 
@@ -26,6 +27,10 @@ var labels = map[string]Labels{
 		"tasks_done": "tasks done", "hours": "hours", "none": "None", "decisions": "decisions",
 		"report": "Progress Report", "plan": "plan", "actual_bar": "actual", "early": "early", "late": "late",
 		"members": "members", "nothing_blocked": "No blocked or overdue tasks.", "d": "d", "next_up": "In progress & next up", "tokens": "Token usage", "tok": "Tokens", "by_person": "By person", "by_agent": "By agent", "by_model": "By model", "by_module": "By module", "by_ms": "By milestone", "input": "input", "output": "output", "cache": "cache", "cost": "est. cost", "calls": "model calls", "daily": "Tokens per day", "cache_share": "from cache", "unattributed": "(unattributed)",
+		"team": "Team", "teams": "Teams", "role": "Role", "mode": "mode", "pipeline": "Pipeline", "lead": "lead", "running": "running", "closed": "closed",
+		"idle": "idle", "queued": "queued", "stopped": "stopped", "new": "new", "merge": "merge", "impl": "impl", "test": "test", "stage": "Stage",
+		"merged": "merged", "sent_back": "sent back", "submits": "handed on", "approves": "approved", "time": "Time", "agent_model": "Agent", "sess": "Sessions",
+		"member": "Member", "branch": "Branch", "team_tasks": "tasks", "st_review": "review",
 	},
 	"zh": {
 		"progress": "进度", "milestones": "里程碑", "tasks": "任务", "done": "已完成", "doing": "进行中",
@@ -40,6 +45,10 @@ var labels = map[string]Labels{
 		"tasks_done": "完成任务", "hours": "小时", "none": "无", "decisions": "项决策",
 		"report": "项目进度报告", "plan": "计划", "actual_bar": "实际", "early": "提前", "late": "延期",
 		"members": "成员", "nothing_blocked": "没有阻塞或延期的任务。", "d": " 天", "next_up": "进行中与下一步", "tokens": "Token 用量", "tok": "Token", "by_person": "按人", "by_agent": "按 agent", "by_model": "按模型", "by_module": "按功能模块", "by_ms": "按里程碑", "input": "输入", "output": "输出", "cache": "缓存", "cost": "估算成本", "calls": "次模型调用", "daily": "每日 token", "cache_share": "来自缓存", "unattributed": "（未归属）",
+		"team": "团队", "teams": "团队", "role": "角色", "mode": "模式", "pipeline": "流水线", "lead": "主管", "running": "运行中", "closed": "已结束",
+		"idle": "空闲", "queued": "排队", "stopped": "已停止", "new": "新加入", "merge": "合并", "impl": "实现", "test": "测试", "stage": "阶段",
+		"merged": "已合并", "sent_back": "打回", "submits": "交出", "approves": "通过", "time": "时长", "agent_model": "Agent", "sess": "Session 数",
+		"member": "成员", "branch": "分支", "team_tasks": "任务", "st_review": "审核",
 	},
 }
 
@@ -82,6 +91,14 @@ func (l Labels) S(status string) string {
 		return v
 	}
 	return status
+}
+
+// St returns a team stage or role label ("review" there is a stage, not a task status).
+func (l Labels) St(stage string) string {
+	if v, ok := l["st_"+stage]; ok {
+		return v
+	}
+	return l.S(stage)
 }
 
 // Bar draws a text progress bar.
@@ -171,6 +188,9 @@ func Markdown(w io.Writer, d *Data) {
 			}
 			fmt.Fprintln(w)
 		}
+	}
+	if len(d.Teams) > 0 {
+		teamsMarkdown(w, d, l)
 	}
 	fmt.Fprintf(w, "## %s\n\n", l["risks"])
 	risky := false
@@ -286,6 +306,59 @@ func share(a, b int64) float64 {
 		return 0
 	}
 	return float64(a) * 100 / float64(b)
+}
+
+// teamsMarkdown writes the Teams section: one line of facts and a member table per team.
+func teamsMarkdown(w io.Writer, d *Data, l Labels) {
+	fmt.Fprintf(w, "## %s\n\n", l["teams"])
+	for _, t := range d.Teams {
+		fmt.Fprintf(w, "### %s · %s\n\n", t.ID, esc(t.Goal))
+		fmt.Fprintf(w, "%s · %s %s · %s %s · %s `%s` · %s %s\n\n", l.S(t.Status), l["mode"], t.Mode,
+			l["pipeline"], strings.Join(append(append([]string{}, t.Pipeline...), stageMerge, stageDone), " → "),
+			l["branch"], t.Branch, l["time"], orDash(store.FmtMinutes(t.Minutes)))
+		fmt.Fprintf(w, "%d %s · %s %d · %s %d", t.Tasks, l["team_tasks"], l["merged"], t.Merged, l["sent_back"], t.Changes)
+		if len(t.Stages) > 0 {
+			var parts []string
+			for _, sc := range t.Stages {
+				parts = append(parts, fmt.Sprintf("%s %d", l.St(sc.Stage), sc.N))
+			}
+			fmt.Fprintf(w, " · %s: %s", l["stage"], strings.Join(parts, ", "))
+		}
+		if t.Tokens > 0 {
+			fmt.Fprintf(w, " · %s %s", l["tok"], usage.Human(t.Tokens))
+		}
+		fmt.Fprint(w, "\n\n")
+		fmt.Fprintf(w, "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n|---|---|---|---|---|---|---|---|---|---|\n",
+			l["member"], l["role"], l["agent_model"], l["status"], l["sess"], l["time"], l["submits"], l["approves"], l["sent_back"], l["tok"])
+		for _, m := range t.Members {
+			fmt.Fprintf(w, "| %s | %s | %s | %s | %d | %s | %d | %d | %d | %s |\n", esc(m.ID), l.St(m.Role), esc(agentModel(m)), l.S(m.Status),
+				m.Sessions, store.FmtMinutes(m.Minutes), m.Submits, m.Approves, m.Changes, tokOrDash(m.Tokens))
+		}
+		fmt.Fprintln(w)
+	}
+}
+
+func agentModel(m TeamMemberRow) string {
+	if m.Model != "" {
+		return m.Agent + " · " + m.Model
+	}
+	return m.Agent
+}
+
+// TeamsCSV writes one row per team member, the lead included.
+func TeamsCSV(w io.Writer, d *Data) error {
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"team", "goal", "team_status", "mode", "pipeline", "branch", "member", "role", "agent", "model",
+		"status", "sessions", "minutes", "submits", "approves", "changes", "merges", "tokens"})
+	for _, t := range d.Teams {
+		for _, m := range t.Members {
+			_ = cw.Write([]string{t.ID, t.Goal, t.Status, t.Mode, strings.Join(t.Pipeline, ";"), t.Branch, m.ID, m.Role, m.Agent, m.Model,
+				m.Status, fmt.Sprint(m.Sessions), fmt.Sprint(m.Minutes), fmt.Sprint(m.Submits), fmt.Sprint(m.Approves),
+				fmt.Sprint(m.Changes), fmt.Sprint(m.Merges), fmt.Sprint(m.Tokens)})
+		}
+	}
+	cw.Flush()
+	return cw.Error()
 }
 
 // TokensCSV writes the raw (hourly) usage records.

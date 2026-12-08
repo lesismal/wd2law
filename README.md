@@ -18,6 +18,7 @@
   - task table
   - contributions (people and agents)
   - token usage
+  - teams (`wd2law team`): pipeline, where tasks stand, and each member's time, hand-offs, reviews and tokens
   - risks
   - summary
 
