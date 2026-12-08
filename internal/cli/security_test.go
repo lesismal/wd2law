@@ -132,7 +132,8 @@ func TestSecurityScan(t *testing.T) {
 func TestSecurityDeps(t *testing.T) {
 	h := newHarness(t)
 	h.run("2026-12-01T09:00", "init", "--lang", "zh", "--conv",
-		"security=echo 'Vulnerability #1: GO-2024-2687'; echo 'More info: https://pkg.go.dev/vuln/GO-2024-2687'; exit 3")
+		"security="+shellLine("echo 'Vulnerability #1: GO-2024-2687'; echo 'More info: https://pkg.go.dev/vuln/GO-2024-2687'; exit 3",
+			"echo Vulnerability #1: GO-2024-2687& echo More info: https://pkg.go.dev/vuln/GO-2024-2687& exit /b 3"))
 	r, code := h.secJSON("2026-12-01T10:00", "--no-secrets")
 	if code == 0 || len(r.Findings) != 1 || r.Findings[0].Advisory != "GO-2024-2687" || r.Scanners[0].Status != "findings" {
 		t.Fatalf("deps: code %d %+v", code, r)
@@ -148,7 +149,7 @@ func TestSecurityDeps(t *testing.T) {
 
 	// a failing scanner without advisories is an error, not a finding
 	h2 := newHarness(t)
-	h2.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "security=echo network down; exit 1")
+	h2.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "security="+shellLine("echo network down; exit 1", "echo network down& exit /b 1"))
 	r, code = h2.secJSON("2026-12-01T10:00", "--no-secrets")
 	if code == 0 || len(r.Findings) != 0 || r.Scanners[0].Status != "error" || !strings.Contains(r.Scanners[0].Note, "network down") {
 		t.Fatalf("scanner error: code %d %+v", code, r)

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,7 @@ func newHarness(t *testing.T) *harness {
 	t.Setenv("WD2LAW_HOME", filepath.Join(root, ".home"))
 	t.Setenv("WD2LAW_AGENT", "human")
 	t.Setenv("HOME", filepath.Join(root, ".home"))
+	t.Setenv("USERPROFILE", filepath.Join(root, ".home")) // os.UserHomeDir on Windows
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.name", "Alice"}, {"config", "user.email", "a@example.com"}, {"config", "commit.gpgsign", "false"}} {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = root
@@ -35,6 +37,15 @@ func newHarness(t *testing.T) *harness {
 		}
 	}
 	return &harness{t: t, root: root}
+}
+
+// shellLine picks the form of a convention command for the shell wd2law runs
+// it in: sh -c on Unix, cmd /C on Windows.
+func shellLine(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
 }
 
 // run executes wd2law at a fixed time and returns stdout.
@@ -576,7 +587,7 @@ func TestPortablePaths(t *testing.T) {
 	if bad := leak(); len(bad) != 0 {
 		t.Fatalf("absolute paths stored in %v", bad)
 	}
-	if ctx := h.run("2026-12-01T10:03", "context"); !strings.Contains(ctx, "edited internal/a.go") || !strings.Contains(ctx, "test cmd") {
+	if ctx := h.run("2026-12-01T10:03", "context"); !strings.Contains(ctx, "edited "+filepath.Join("internal", "a.go")) || !strings.Contains(ctx, "test cmd") {
 		t.Fatalf("context: %s", ctx)
 	}
 }
@@ -614,7 +625,7 @@ func TestProjectTimezone(t *testing.T) {
 
 func TestDoneVerify(t *testing.T) {
 	h := newHarness(t)
-	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "build=true", "--conv", "test=echo boom; false")
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "build="+shellLine("true", "exit /b 0"), "--conv", "test="+shellLine("echo boom; false", "echo boom& exit /b 1"))
 	if b, _ := os.ReadFile(filepath.Join(h.root, "CLAUDE.md")); strings.Contains(string(b), "verify") {
 		t.Fatal("verify switch leaked into the rules block")
 	}
@@ -633,7 +644,7 @@ func TestDoneVerify(t *testing.T) {
 	h.fail("2026-12-01T10:00", "done", "--no-verify")
 
 	s := h.store()
-	s.Project.Conventions["test"] = "true"
+	s.Project.Conventions["test"] = shellLine("true", "exit /b 0")
 	if err := s.SaveProject(); err != nil {
 		t.Fatal(err)
 	}

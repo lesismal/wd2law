@@ -191,7 +191,7 @@ func TestModuleDefaults(t *testing.T) {
 	s, _ := setup(t)
 	for in, want := range map[string]string{
 		"internal/cli/x.go": "internal/cli", "web/src/a.ts": "web", "server/z/y.go": "api",
-		"go.mod": "(root)", "/tmp/elsewhere.go": "", ".github/ci.yml": ".github",
+		"go.mod": "(root)", filepath.Join(t.TempDir(), "elsewhere.go"): "", ".github/ci.yml": ".github",
 	} {
 		p := in
 		if !filepath.IsAbs(p) {
@@ -261,7 +261,7 @@ func TestSyncDSH(t *testing.T) {
 		ev("tool/call", 3, t0+2000, map[string]any{"name": "edit", "arguments": `{"file_path":"server/c.go","old_string":"a"}`}),
 		ev("assistant/message", 4, t0+3000, map[string]any{"message": msg("deepseek-flash"), "usage": usage(50, 10, 2000)}),
 		ev("turn/start", 5, t0+4000, map[string]any{"turn": 1}),
-		ev("tool/call", 6, t0+5000, map[string]any{"name": "write", "arguments": `{"file_path":"` + filepath.Join(root, "docs/x.md") + `"}`}),
+		ev("tool/call", 6, t0+5000, map[string]any{"name": "write", "arguments": jsonStr(map[string]string{"file_path": filepath.Join(root, "docs/x.md")})}),
 		ev("assistant/message", 7, t0+6000, map[string]any{"message": msg("qwen-x"), "usage": usage(7, 3, 0)}),
 	} {
 		j, _ := json.Marshal(l)
@@ -313,4 +313,10 @@ func TestSyncDSH(t *testing.T) {
 	if st, _ := Sync(s, env); st.Records != 0 {
 		t.Fatalf("resync added %d", st.Records)
 	}
+}
+
+// jsonStr encodes v as a JSON string, escaping Windows paths' backslashes.
+func jsonStr(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
 }

@@ -10,6 +10,7 @@ import (
 func TestInstallAll(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	t.Setenv("WD2LAW_HOME", filepath.Join(home, ".wd2law"))
 	for _, a := range Adapters {
 		res, err := Install(a, "", false)
