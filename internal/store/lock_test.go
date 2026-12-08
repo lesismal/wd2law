@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,16 +37,18 @@ func TestLockAcrossProcesses(t *testing.T) {
 	dir := t.TempDir()
 	const procs = 4
 	cmds := make([]*exec.Cmd, procs)
+	outs := make([]bytes.Buffer, procs)
 	for i := range cmds {
-		cmds[i] = exec.Command(os.Args[0], "-test.run=^TestLockHelper$")
+		cmds[i] = exec.Command(os.Args[0], "-test.run=^TestLockHelper$", "-test.v")
 		cmds[i].Env = append(os.Environ(), "WD2LAW_LOCK_DIR="+dir)
+		cmds[i].Stdout, cmds[i].Stderr = &outs[i], &outs[i]
 		if err := cmds[i].Start(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, c := range cmds {
+	for i, c := range cmds {
 		if err := c.Wait(); err != nil {
-			t.Fatalf("helper: %v", err)
+			t.Fatalf("helper %d: %v\n%s", i, err, outs[i].String())
 		}
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "counter"))
