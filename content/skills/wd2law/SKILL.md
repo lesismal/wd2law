@@ -26,6 +26,7 @@ Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to 
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
 | report / slides | `wd2law report` (see the wd2law-report skill) |
 | team of agents | `wd2law team [M\|task] ["goal"]` (this session leads), `team add <role> [--task ids]` (wd2law starts the member) or `wd2law spawn <role>` (your agent starts it), `team status`, `team msg`, `team inbox [--wait]`, `team merge`, `done` closes it — references/team.md |
+| other agent app or account | `wd2law load [--agent claude,codex,dsh] [--dry-run]`: after switching, adds every registered project to Claude desktop environments, Codex projects and DeepSeek Harness workspaces (only adds) |
 | installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `update [--dry-run] [--all]` (upgrade wd2law, refresh installs, migrate and refresh this project; when `wd2law` says the project needs it), `doctor` (✗ problems, ⚠ L01–L07 record quality), `security` (secrets S01–S10, dependency scanners V01; a fix task per new finding, `wd2law:allow` marks a false positive) |
 
 Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).

@@ -211,7 +211,7 @@ func Plan(a Adapter, root string) ([]File, error) {
 // entry /wd2law (the wd2law skill), which runs any other command by name.
 // Every other command and skill gets user-invocable: false: Claude still runs
 // it when asked in words, but the menu stays short.
-var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn"}
+var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn", "load"}
 
 func isMenuCommand(name string) bool {
 	for _, c := range MenuCommands {

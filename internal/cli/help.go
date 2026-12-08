@@ -103,6 +103,7 @@ var dailyHelp = map[string][2]string{
 	"clean":    {"archive closed and stale sessions, remove temp files", "归档已关闭和过期的会话，删除临时文件"},
 	"team":     {"[M|task] [\"goal\"]   lead a team: this session becomes the lead; members (impl, review, test…) work in their own worktrees; `team add <role>` starts one", "[M|任务] [\"目标\"]   带领团队：本 session 成为主管；成员（实现、review、测试…）在各自的 worktree 中工作；`team add <角色>` 启动成员"},
 	"spawn":    {"<member|role>   have your own agent start a team member (sub-agent / new session) instead of wd2law", "<成员|角色>   由你自己的 agent 启动团队成员（子 agent / 新 session），而不是由 wd2law 启动"},
+	"load":     {"[--agent claude,codex,dsh]   after switching agent or account: add every registered project to Claude environments, Codex projects and DeepSeek Harness workspaces", "[--agent claude,codex,dsh]   切换 agent 或账号后：把所有已注册项目加入 Claude 的 environment、Codex 的 project、DeepSeek Harness 的工作区"},
 }
 
 func printUsage(w io.Writer, zh, all bool) {

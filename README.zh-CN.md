@@ -63,7 +63,7 @@ wd2law update --dry-run     # 只显示会改什么，不写入
 
 ## 使用
 
-日常只需要 10 个命令（`wd2law help`），其余命令见 `wd2law help all`：
+日常只需要 11 个命令（`wd2law help`），其余命令见 `wd2law help all`：
 
 ```bash
 wd2law                       # 当前在做什么、下一步
@@ -76,11 +76,12 @@ wd2law status                # 进度概览
 wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
 wd2law team [M|任务] ["目标"]  # 带领团队：本 session 成为多个成员 session 的主管
 wd2law spawn <成员|角色>     # 团队中：由你自己的 agent 启动成员，而不是由 wd2law 启动
+wd2law load                  # 切换 agent 或账号后：把所有已注册项目加入 Claude 的 environment、Codex 的 project、DeepSeek Harness 的工作区
 ```
 
 在仓库内，于你的 agent 中：
 
-Claude Code 的 `/` 菜单只列出主命令和常用命令：`/wd2law`、`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`。`/wd2law <命令> [参数]` 可以调用其余任何命令（`/wd2law init`、`/wd2law report`、`/wd2law plan M2`），单独 `/wd2law` 显示当前进展。也可以直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
+Claude Code 的 `/` 菜单只列出主命令和常用命令：`/wd2law`、`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`、`/wd2law-load`。`/wd2law <命令> [参数]` 可以调用其余任何命令（`/wd2law init`、`/wd2law report`、`/wd2law plan M2`），单独 `/wd2law` 显示当前进展。也可以直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
 
 | 命令 | 作用 |
 |---|---|
@@ -122,6 +123,7 @@ wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
 wd2law status --all            # 所有已注册的项目
 wd2law projects                # 以表格列出这些项目；add|scan|remove|prune 管理列表
+wd2law load                    # 把它们都加入各 agent 应用：Claude 桌面版的 environment（当前登录的账号）、Codex 应用的 project、DeepSeek Harness 的工作区；只添加；--agent claude,codex,dsh 限定应用，--dry-run 只显示将添加的
 ```
 
 `wd2law -h`（以及 `wd2law <命令> -h`）在以下情况输出简体中文帮助：`--lang zh`、`WD2LAW_LANG=zh`、在语言为 `zh` 的项目内，或系统 locale 为 `zh_CN`。报告（`wd2law report` 生成的幻灯片、SVG 和 Markdown）始终为中英双语，与 `init` 时的 `--lang` 无关。

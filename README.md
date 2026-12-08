@@ -63,7 +63,7 @@ From a clone you can also pull and run the installer again (`cd wd2law && git pu
 
 ## Use
 
-Day to day you need ten commands (`wd2law help`); everything else is in `wd2law help all`:
+Day to day you need eleven commands (`wd2law help`); everything else is in `wd2law help all`:
 
 ```bash
 wd2law                       # where you are and what is next
@@ -76,11 +76,12 @@ wd2law status                # progress overview
 wd2law clean                 # archive closed and stale sessions, remove temp files
 wd2law team [M|task] ["goal"]  # lead a team: this session becomes the lead of member sessions
 wd2law spawn <member|role>   # in a team: have your own agent start a member instead of wd2law
+wd2law load                  # after switching agent or account: add every registered project to Claude environments, Codex projects, DeepSeek Harness workspaces
 ```
 
 In your agent, inside a repo:
 
-Claude Code's `/` menu lists only the main command and the daily ones: `/wd2law`, `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`. `/wd2law <command> [args]` runs any other command (`/wd2law init`, `/wd2law report`, `/wd2law plan M2`), and `/wd2law` alone shows where you are. You can also ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
+Claude Code's `/` menu lists only the main command and the daily ones: `/wd2law`, `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`, `/wd2law-load`. `/wd2law <command> [args]` runs any other command (`/wd2law init`, `/wd2law report`, `/wd2law plan M2`), and `/wd2law` alone shows where you are. You can also ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
 
 | command | what it does |
 |---|---|
@@ -122,6 +123,7 @@ wd2law tokens --by person,module --since 2026-12-01
 wd2law report --since 2026-12-01 --open
 wd2law status --all            # every registered project
 wd2law projects                # the same projects as a table; add|scan|remove|prune manage the list
+wd2law load                    # put them all into the agent apps: Claude desktop environments (the signed-in account), Codex app projects, DeepSeek Harness workspaces; only adds; --agent claude,codex,dsh narrows, --dry-run shows what it would add
 ```
 
 `wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale. Reports (`wd2law report`, the deck, SVG and Markdown) are always in both Chinese and English, whatever `--lang` the project was initialized with.

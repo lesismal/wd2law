@@ -10,7 +10,7 @@ import (
 
 // The daily commands: short forms of the full commands, taking text as plain
 // positional words instead of -m. The full commands keep every flag.
-var daily = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn"}
+var daily = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn", "load"}
 
 func init() {
 	reg("start", "[<task>...] [\"intent\"]   start working; no task = the next ready one (session start)", cmdStart)
