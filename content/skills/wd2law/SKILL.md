@@ -6,6 +6,8 @@ description: Project management through the wd2law CLI — roadmap, milestones, 
 
 State lives in `.wd2law/` and changes only through the `wd2law` CLI. Never read or edit those files directly: the CLI prints exactly what you need, compactly. Reply to the user in the project's language (`wd2law context` shows the project).
 
+Typed as `/wd2law [command] [args]` (Claude's main menu entry): with no command, run `wd2law` and relay the context in a few lines. With one (`init`, `report`, `decide`, `plan M2`…), follow the `wd2law-<command>` command with the rest as its arguments: invoke it if your agent has it (hidden from the menu, still callable), else read `commands/<command>.md`. A command with no such file is a CLI command: run `wd2law <command> [args]`.
+
 In a team (`wd2law` shows `team TM…` or `TM…/<member>`), the daily commands act for the team: see references/team.md.
 
 Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to pick up an open or paused session) → work → `wd2law note "progress"` → `wd2law done "summary" --check all` (runs build/test when enabled, then saves the handoff itself; do its cleanup list) → `wd2law save` only to save again or `--push`. These are short forms of `context`, `session start`, `session checkpoint -m`; the full commands keep every flag (`--next`, `--blocker`, `--steal`…), listed by `wd2law help all`.

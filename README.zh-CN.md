@@ -80,7 +80,7 @@ wd2law spawn <成员|角色>     # 团队中：由你自己的 agent 启动成�
 
 在仓库内，于你的 agent 中：
 
-Claude Code 的 `/` 菜单只列出常用命令：`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`。其余命令直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
+Claude Code 的 `/` 菜单只列出主命令和常用命令：`/wd2law`、`/wd2law-start`、`/wd2law-note`、`/wd2law-save`、`/wd2law-continue`、`/wd2law-done`、`/wd2law-status`、`/wd2law-clean`、`/wd2law-team`、`/wd2law-spawn`。`/wd2law <命令> [参数]` 可以调用其余任何命令（`/wd2law init`、`/wd2law report`、`/wd2law plan M2`），单独 `/wd2law` 显示当前进展。也可以直接用自然语言告诉 Claude（如"记录一个决策""拆分 M2 的任务"），它会自己调用对应的命令。
 
 | 命令 | 作用 |
 |---|---|

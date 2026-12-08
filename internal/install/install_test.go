@@ -47,16 +47,22 @@ func TestInstallAll(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law-report.md")); err == nil {
 		t.Fatal("dsh: wd2law-report command would shadow the wd2law-report skill")
 	}
-	// Claude's / menu: only the daily commands; other commands and the skills are Claude-only
+	// Claude's / menu: the main entry /wd2law and the daily commands; other commands and skills are Claude-only
 	for name, hidden := range map[string]bool{
 		".claude/commands/wd2law-continue.md": false, ".claude/commands/wd2law-start.md": false,
 		".claude/commands/wd2law-decide.md": true, ".claude/commands/wd2law-report.md": true,
-		".claude/skills/wd2law/SKILL.md": true, ".claude/skills/wd2law-report/SKILL.md": true,
+		".claude/skills/wd2law/SKILL.md": false, ".claude/skills/wd2law-report/SKILL.md": true,
 	} {
 		b, err := os.ReadFile(filepath.Join(home, name))
 		if err != nil || !strings.HasPrefix(string(b), "---\n") || strings.Contains(string(b), "user-invocable: false") != hidden {
 			t.Fatalf("%s: hidden should be %v: %s %v", name, hidden, b, err)
 		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".claude/skills/wd2law/SKILL.md")); !strings.HasPrefix(string(b), "---\nargument-hint: ") {
+		t.Fatalf("claude: /wd2law has no argument hint: %.80s", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".codex/skills/wd2law/SKILL.md")); strings.Contains(string(b), "argument-hint") {
+		t.Fatal("codex: the /wd2law argument hint is Claude-only")
 	}
 	for _, c := range MenuCommands {
 		if _, err := os.Stat(filepath.Join(home, ".claude/commands/wd2law-"+c+".md")); err != nil {

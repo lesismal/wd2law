@@ -80,7 +80,7 @@ wd2law spawn <member|role>   # in a team: have your own agent start a member ins
 
 In your agent, inside a repo:
 
-Claude Code's `/` menu lists only the daily ones: `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`. For the rest, ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
+Claude Code's `/` menu lists only the main command and the daily ones: `/wd2law`, `/wd2law-start`, `/wd2law-note`, `/wd2law-save`, `/wd2law-continue`, `/wd2law-done`, `/wd2law-status`, `/wd2law-clean`, `/wd2law-team`, `/wd2law-spawn`. `/wd2law <command> [args]` runs any other command (`/wd2law init`, `/wd2law report`, `/wd2law plan M2`), and `/wd2law` alone shows where you are. You can also ask Claude in words ("record a decision", "plan milestone M2"); it runs the matching command itself.
 
 | command | what it does |
 |---|---|

@@ -153,7 +153,11 @@ func Plan(a Adapter, root string) ([]File, error) {
 				return err
 			}
 			if a.Name == "claude" && d.Name() == "SKILL.md" {
-				b = hideFromMenu(b) // Claude still loads skills on its own; the / menu lists only the daily commands
+				if p == "skills/wd2law/SKILL.md" {
+					b = mainMenuEntry(b) // /wd2law <command> [args] reaches every command, init and report included
+				} else {
+					b = hideFromMenu(b) // Claude still loads skills on its own; the / menu lists only the daily commands
+				}
 			}
 			out = append(out, File{filepath.Join(skillRoot, filepath.FromSlash(strings.TrimPrefix(p, "skills/"))), b})
 			return nil
@@ -203,9 +207,10 @@ func Plan(a Adapter, root string) ([]File, error) {
 	return out, nil
 }
 
-// MenuCommands are the daily commands Claude's / menu shows. Every other
-// command and skill gets user-invocable: false: Claude still runs it when
-// asked in words, but the menu stays short.
+// MenuCommands are the daily commands Claude's / menu shows, beside the main
+// entry /wd2law (the wd2law skill), which runs any other command by name.
+// Every other command and skill gets user-invocable: false: Claude still runs
+// it when asked in words, but the menu stays short.
 var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn"}
 
 func isMenuCommand(name string) bool {
@@ -223,6 +228,15 @@ func hideFromMenu(b []byte) []byte {
 		return b
 	}
 	return append([]byte("---\nuser-invocable: false\n"), b[4:]...)
+}
+
+// mainMenuEntry gives the wd2law skill an argument hint for Claude's / menu,
+// where it is the main command: /wd2law [command] [args].
+func mainMenuEntry(b []byte) []byte {
+	if !bytes.HasPrefix(b, []byte("---\n")) {
+		return b
+	}
+	return append([]byte("---\nargument-hint: \"[command] [args] — e.g. init, report, decide, plan M2\"\n"), b[4:]...)
 }
 
 // Convert renders a canonical command for an agent format. skillHint, if set,
