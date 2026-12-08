@@ -181,7 +181,7 @@ func Plan(a Adapter, root string) ([]File, error) {
 		}
 		hint := ""
 		if skills == "" {
-			hint = SharedDir() + "/wd2law"
+			hint = filepath.ToSlash(SharedDir()) + "/wd2law" // the agent reads it as text: one separator style
 		}
 		switch a.Format {
 		case "dsh":

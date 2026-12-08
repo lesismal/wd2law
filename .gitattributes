@@ -1,0 +1,3 @@
+# Keep text files LF in every checkout: the embedded commands and skills are
+# parsed by their "---\n" front matter, and Windows checkouts default to CRLF.
+* text=auto eol=lf
