@@ -16,6 +16,7 @@ import (
 
 var msRe = regexp.MustCompile(`^M(\d+)$`)
 var taskRe = regexp.MustCompile(`^(M\d+)-T(\d+)$`)
+var decIDRe = regexp.MustCompile(`^D\d+$`)
 
 // MsNum returns the number of a milestone id, -1 if invalid.
 func MsNum(id string) int {
@@ -290,6 +291,24 @@ func (s *Store) SaveDecision(d *Decision) error {
 		}
 	}
 	return nil
+}
+
+// RemoveDecision deletes one ADR by id (D001) and reports whether it existed.
+func (s *Store) RemoveDecision(id string) (bool, error) {
+	if s.Member {
+		return false, ErrMemberWrite
+	}
+	id = strings.ToUpper(strings.TrimSpace(id))
+	if !decIDRe.MatchString(id) {
+		return false, nil
+	}
+	files, _ := filepath.Glob(s.Path("decisions", id+"-*.md"))
+	for _, f := range files {
+		if err := os.Remove(f); err != nil {
+			return false, err
+		}
+	}
+	return len(files) > 0, nil
 }
 
 // NextDecisionID returns D001, D002, ...

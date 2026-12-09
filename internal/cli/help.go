@@ -28,7 +28,7 @@ var usageZh = map[string]string{
 	"session":   "start [<任务>...] [-m 意图] [--steal] | checkpoint -m \"进展\" [--next a;b] [--blocker T] | resume <id> | pause | close [-m 总结] | list [--archived] | show [<id>]   工作会话",
 	"done":      "[<任务>] [\"总结\"] [--check 1,2|all] [--no-verify --reason T] [--keep]   验证并完成任务，关闭并归档会话，保存交接（wd2law save），输出清理清单",
 	"save":      "[\"备注\"] [--all] [--proj] [--proj-all] [--push] [--no-commit]   写入 handoff.md 并提交 .wd2law/；--all：同时提交仓库里的所有改动；--proj：交接中加入整个项目的进度；--proj-all：对本机注册的每个项目执行 --proj",
-	"decide":    "\"<标题>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list   决策记录（ADR）",
+	"decide":    "\"<标题>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list | rm <D>...   决策记录（ADR）",
 	"log":       "[-n 20] [--since D] [--id X] [--kind K] [--json]   事件历史",
 	"tokens":    "[sync] | [--by person,agent,model,module,ms,task,session,day,branch,team,role] [--since D] [--until D] [--member who] [--ms M] [--json] | add --in N --out N [--cache-read N] [--cache-write N] [--model M] [--task ID] [--module X] [--agent A]   token 用量统计",
 	"report":    "[--format html,svg,md,csv,json,pptx] [--out DIR] [--period weekly|monthly] [--compare] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]   生成进度报告",

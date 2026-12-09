@@ -591,6 +591,22 @@ func cmdDecide(e *Env) error {
 			return nil
 		}
 		return fmt.Errorf("decision %s not found", e.pos(1))
+	case "rm", "delete":
+		ids := e.Args.Pos[1:]
+		if len(ids) == 0 {
+			return badUsage("decide rm needs one or more decision ids (D001)")
+		}
+		for _, id := range ids {
+			ok, err := s.RemoveDecision(id)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fmt.Errorf("decision %s not found", strings.ToUpper(id))
+			}
+			e.printf("%s removed\n", strings.ToUpper(id))
+		}
+		return nil
 	}
 	title := e.pos(0)
 	if title == "" {

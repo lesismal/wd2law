@@ -21,7 +21,7 @@ Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to 
 | work done outside a session | `wd2law task adopt <commit\|a..b\|--untracked> --ms M "T"` |
 | many at once | `wd2law plan import - [--dry-run]` (outline on stdin) |
 | joining a repo with history | `wd2law plan draft > plan.md` → edit → `plan import --dry-run plan.md` → `plan import plan.md` (references/planning.md) |
-| decisions | `wd2law decide "T" --context .. --decision .. --consequences ..`, `decide list` |
+| decisions | `wd2law decide "T" --context .. --decision .. --consequences ..`, `decide list`, `decide rm <D>` (a mistaken record) |
 | history | `wd2law log -n 20 [--id X]` |
 | retro / rules | `wd2law retro [--since D]` proposes project rules from what happened (verify, acceptance, evidence, commits, overdue); show them to the user and, once agreed, `wd2law retro --apply` writes them to the project rules and syncs the block |
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |

@@ -257,6 +257,18 @@ func TestLint(t *testing.T) {
 	if len(files) != 1 || !strings.HasSuffix(files[0], "D001-use-sqlite.md") {
 		t.Fatalf("decision files: %v", files)
 	}
+	// a mistaken record can be removed by id; an unknown id fails
+	h.run("2026-12-01T09:00", "decide", "Remove me", "--context", "c", "--decision", "d", "--consequences", "x")
+	if _, err := os.Stat(filepath.Join(h.root, ".wd2law", "decisions", "D002-remove-me.md")); err != nil {
+		t.Fatalf("decision not created: %v", err)
+	}
+	h.run("2026-12-01T09:00", "decide", "rm", "D002")
+	if files, _ := filepath.Glob(filepath.Join(h.root, ".wd2law", "decisions", "D002-*.md")); len(files) != 0 {
+		t.Fatalf("decide rm left %v", files)
+	}
+	if msg := h.fail("2026-12-01T09:00", "decide", "rm", "D099"); !strings.Contains(msg, "not found") {
+		t.Fatalf("decide rm unknown: %s", msg)
+	}
 	h.run("2026-12-01T09:00", "ms", "add", "Core", "--due", "2026-12-01")
 	h.run("2026-12-01T09:00", "task", "add", "M0", "Spec", "--start", "2026-12-05", "--due", "2026-12-03")
 	h.run("2026-12-01T09:00", "task", "add", "M0", "Build", "--accept", "builds")
