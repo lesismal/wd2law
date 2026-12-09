@@ -1,0 +1,6 @@
+title: wd2law
+description: Project management for AI coding agents — roadmap, tasks, sessions, handoff, reports.
+theme: jekyll-theme-minimal
+markdown: kramdown
+exclude:
+  - proposals

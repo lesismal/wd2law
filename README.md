@@ -4,6 +4,8 @@
 
 **w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi, Hermes and DeepSeek Harness the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
 
+**Docs:** [lesismal.github.io/wd2law](https://lesismal.github.io/wd2law/) — install, commands, the data spec.
+
 - **Plain files in your repo.** `.wd2law/` holds milestones, tasks, sessions, decisions and an event log as Markdown/YAML/JSONL. Commit it and continue on another machine, or git-ignore it to keep it local.
 - **Who, when, where.** Every record and event carries times, the human, the agent and the branch, never a machine name or a personal path.
 - **Rules that hold.** `wd2law done` runs the project's build and tests and asks which acceptance criteria are met before it marks a task done. `wd2law doctor` flags records that parse but make no sense, such as a status word as a title or a task done with no session. Optional Claude Code hooks bring the context into each new session and catch work done outside a session.
