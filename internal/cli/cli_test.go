@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
@@ -1061,5 +1062,32 @@ func TestSessionIDsUniqueAcrossWorktrees(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(h.root, ".git", "wd2law", "*.lock")); len(left) > 0 {
 		t.Fatalf("lock left: %v", left)
+	}
+}
+
+// report --format pptx writes a native deck next to the other formats.
+func TestReportPPTX(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--agents", "claude")
+	h.run("2026-12-01T09:01", "ms", "add", "Core")
+	h.run("2026-12-01T09:02", "task", "add", "M0", "Do it")
+	out := h.run("2026-12-01T09:03", "report", "--format", "pptx", "--out", filepath.Join(h.root, "out"))
+	if !strings.Contains(out, "report.pptx") {
+		t.Fatalf("report: %s", out)
+	}
+	b, err := os.ReadFile(filepath.Join(h.root, "out", "report.pptx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatalf("pptx is not a zip: %v", err)
+	}
+	found := false
+	for _, f := range zr.File {
+		found = found || f.Name == "ppt/presentation.xml"
+	}
+	if !found {
+		t.Fatal("pptx has no presentation.xml")
 	}
 }

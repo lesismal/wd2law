@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	reg("report", "[--format html,svg,md,csv,json] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]", cmdReport)
+	reg("report", "[--format html,svg,md,csv,json,pptx] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]", cmdReport)
 }
 
 func cmdReport(e *Env) error {
@@ -24,7 +24,7 @@ func cmdReport(e *Env) error {
 		formats = []string{"html", "svg"}
 	}
 	for _, f := range formats {
-		if !store.Contains([]string{"html", "svg", "md", "csv", "json", "mermaid"}, f) {
+		if !store.Contains([]string{"html", "svg", "md", "csv", "json", "mermaid", "pptx"}, f) {
 			return badUsage("unknown format %q", f)
 		}
 	}
@@ -94,6 +94,8 @@ func cmdReport(e *Env) error {
 					break
 				}
 			}
+		case "pptx":
+			err = write("report.pptx", report.PPTX(d))
 		case "md", "mermaid":
 			var buf bytes.Buffer
 			report.Markdown(&buf, d)

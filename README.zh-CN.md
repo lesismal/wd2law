@@ -23,7 +23,7 @@
   - 风险
   - 总结
 
-  它还会把每张图表输出为可用于 PowerPoint 的 SVG，以及 Markdown/Mermaid 和 CSV。
+  它还会把每张图表输出为可用于 PowerPoint 的 SVG，并把整份幻灯片导出为可编辑的原生 `.pptx`（`--format pptx`），另有 Markdown/Mermaid 和 CSV。
 
 ## 安装
 

@@ -23,7 +23,7 @@
   - risks
   - summary
 
-  It also writes each chart as an SVG for PowerPoint, plus Markdown/Mermaid and CSV.
+  It also writes each chart as an SVG for PowerPoint, the deck itself as a native `.pptx` with editable shapes (`--format pptx`), plus Markdown/Mermaid and CSV.
 
 ## Install
 
