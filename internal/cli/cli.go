@@ -88,6 +88,7 @@ var boolFlags = map[string]bool{
 	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
 	"strict": true, "proj": true, "proj-all": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
 	"self-only": true, "no-self": true, "approve": true, "host": true, "auto": true, "keep-worktree": true, "once": true, "now": true,
+	"apply": true, "land": true, "no-deps": true, "no-secrets": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).
@@ -148,7 +149,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"start", "note", "continue", "team", "spawn", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "update", "doctor", "security", "projects", "workspace", "load", "hook"}
+var order = []string{"start", "note", "continue", "team", "spawn", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "retro", "install", "uninstall", "update", "doctor", "security", "projects", "workspace", "load", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})

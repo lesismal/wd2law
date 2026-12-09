@@ -116,6 +116,8 @@ wd2law session checkpoint -m "auth next" --next "wire auth;load test"   # full f
 wd2law done "orders shipped" --check all   # runs build/test when conventions.verify is on
 wd2law task adopt --untracked --ms M0 "Hotfixes"   # record commits made outside any session
 wd2law task set M0-T02 --budget 2M             # warn at 80% / 100% of a token budget
+wd2law retro --since 2026-11-01                 # the period's numbers and the rules it proposes; --apply writes them
+wd2law retro --since 2026-11-01                 # the period's numbers and the rules it proposes; --apply writes them
 wd2law doctor --strict                         # record-quality checks fail CI too
 wd2law security                                # secrets + dependency scanners; a fix task per new finding
 wd2law save --push

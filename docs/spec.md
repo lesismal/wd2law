@@ -206,6 +206,12 @@ Cost: optional `pricing: {<model prefix>: {in, out, cache_read, cache_write}}` i
 - Live state adds to `team.json`: `open`, `base`, `roles`, `intake`, and `loop` (`pid`, `host`, `started`, `beat`, `ticks`, `until`, `agent`, `model`, `paused`, `stop`, `stopped`, `halted`, `told`, `merged`, `turns`); members get `progress`, `turn_from`, `fails`, `retry`, `kill`, `turn_task`; tasks get `prio`. One driver runs a team at a time: another `loop` is refused while the recorded pid lives (or, from another host, while its beat is under 2 minutes old).
 - `loop land [--into B]` merges the integration branch into `base` with `--no-ff` in a temporary worktree, then fast-forwards the integration branch to it; never pushes. `team close` (`done`) is refused while a driver runs.
 
+## Retro
+
+`wd2law retro [--since D] [--until D] [--apply] [--json]` looks back over a period (default: the last 28 days) and proposes project rules from what actually happened: verify failures and skips, tasks without acceptance criteria, tasks done without evidence, commits outside tasks, overdue tasks, stale work, bad titles and cross-repo dependencies that stopped resolving. Everything comes from the records (`task.status` and `verify` events, the lint findings L01–L08), so a retro is reproducible and needs no model.
+
+It prints the period's stats and each proposal with its evidence (`S01`–`S09`); `--json` prints `{project, since, until, stats, suggestions}`. `--apply` writes the proposals into `.wd2law/rules/project.md` as a `## Retro` section, replaces an earlier one so repeated retros do not pile up, and syncs the managed block in CLAUDE.md / AGENTS.md / GEMINI.md. Without `--apply` nothing changes: the loop is retro → human review → rules.
+
 ## Time
 
 Timestamps are RFC 3339 instants. Every date wd2law derives — today, due and overdue, burndown, daily usage, hourly usage buckets and the monthly log files — is computed in the project's time zone, `project.yaml` `timezone`. That zone is an IANA name or an offset, and `init` sets it from the machine or from `--tz`. So collaborators in different zones see the same days. A project without `timezone` uses its `created_at` offset.

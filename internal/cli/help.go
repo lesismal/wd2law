@@ -34,6 +34,7 @@ var usageZh = map[string]string{
 	"report":    "[--format html,svg,md,csv,json] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]   生成进度报告",
 	"rules":     "sync   重新渲染 CLAUDE.md / AGENTS.md / GEMINI.md 中的托管块",
 	"clean":     "[--days 14] [--dry-run]   归档过期会话，清理本地状态",
+	"retro":     "[--since D] [--until D] [--apply] [--json]   复盘一段时间：从实际发生的事（验证、验收标准、证据、提交、超期）提出项目规则；--apply 写入项目规则并同步",
 	"install":   "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run] [--hooks] [--git-hooks]   （默认：本机已发现的 agent）",
 	"uninstall": "[--agent a,b] [--project] [--git-hooks]   只移除 wd2law 安装的文件和 hooks",
 	"hook":      "session-start | pre-compact | stop | post-commit | prepare-commit-msg <file> [source]   由 agent/git hook 调用（install --hooks / --git-hooks）；只输出 agent 需要看到的内容",

@@ -23,6 +23,7 @@ Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to 
 | joining a repo with history | `wd2law plan draft > plan.md` → edit → `plan import --dry-run plan.md` → `plan import plan.md` (references/planning.md) |
 | decisions | `wd2law decide "T" --context .. --decision .. --consequences ..`, `decide list` |
 | history | `wd2law log -n 20 [--id X]` |
+| retro / rules | `wd2law retro [--since D]` proposes project rules from what happened (verify, acceptance, evidence, commits, overdue); show them to the user and, once agreed, `wd2law retro --apply` writes them to the project rules and syncs the block |
 | token usage | `wd2law tokens [--by person,agent,model,module,ms,task,day]`, `tokens add --in N --out N` |
 | report / slides | `wd2law report` (see the wd2law-report skill) |
 | team of agents | `wd2law team [M\|task] ["goal"]` (this session leads), `team add <role> [--task ids]` (wd2law starts the member) or `wd2law spawn <role>` (your agent starts it), `team status`, `team msg`, `team inbox [--wait]`, `team merge`, `done` closes it; a task waiting on another repo (`--deps api:M1-T03`) becomes ready by itself when that repo finishes, and `team status` names the command for it — references/team.md |

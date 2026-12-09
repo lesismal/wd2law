@@ -116,6 +116,7 @@ wd2law session checkpoint -m "auth next" --next "wire auth;load test"   # full f
 wd2law done "orders shipped" --check all   # conventions.verify 开启时先跑 build/test
 wd2law task adopt --untracked --ms M0 "Hotfixes"   # 补录 session 之外的提交
 wd2law task set M0-T02 --budget 2M             # token 预算，用到 80% / 100% 时提醒
+wd2law retro --since 2026-11-01                 # 本期的数字和它建议的规则；--apply 写入
 wd2law doctor --strict                         # 记录质量警告也让 CI 失败
 wd2law security                                # 密钥 + 依赖漏洞扫描；每个新发现建一个修复任务
 wd2law save --push

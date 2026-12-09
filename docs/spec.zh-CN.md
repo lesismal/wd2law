@@ -204,6 +204,12 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 - 实时状态 `team.json` 新增：`open`、`base`、`roles`、`intake` 和 `loop`（`pid`、`host`、`started`、`beat`、`ticks`、`until`、`agent`、`model`、`paused`、`stop`、`stopped`、`halted`、`told`、`merged`、`turns`）；成员新增 `progress`、`turn_from`、`fails`、`retry`、`kill`、`turn_task`；任务新增 `prio`。一个团队同时只有一个驱动器：记录的 pid 仍存活时（来自其他主机时，心跳不到 2 分钟时）拒绝另一个 `loop`。
 - `loop land [--into B]` 在临时 worktree 中把集成分支 `--no-ff` 合并进 `base`，再把集成分支快进到它；不会 push。驱动器运行时拒绝 `team close`（`done`）。
 
+## 复盘
+
+`wd2law retro [--since D] [--until D] [--apply] [--json]` 回顾一段时间（默认最近 28 天），从实际发生的事里提出项目规则：验证失败或跳过、没有验收标准的任务、没有证据就完成的任务、不属于任务的提交、超期任务、长期无进展、标题问题，以及失效的跨仓库依赖。数据都来自记录（`task.status` 与 `verify` 事件、L01–L08 记录检查），所以复盘可复现，也不需要模型。
+
+它打印本期统计和每条建议及其依据（`S01`–`S09`）；`--json` 输出 `{project, since, until, stats, suggestions}`。`--apply` 把建议写入 `.wd2law/rules/project.md` 的 `## Retro` 一节（替换上一版，重复复盘不会堆积），并同步 CLAUDE.md / AGENTS.md / GEMINI.md 中的托管块。不加 `--apply` 不改任何东西：流程是复盘 → 人审核 → 规则。
+
 ## 时间
 
 时间戳是 RFC 3339 时刻。wd2law 推算出的所有日期都按项目时区计算，即 `project.yaml` 的 `timezone`。这包括今天、截止与延期、燃尽图、每日用量、按小时的用量和按月的日志文件。时区可以是 IANA 名称或偏移量，由 `init` 根据本机或 `--tz` 设置。因此不同时区的协作者看到的是同样的日期。没有 `timezone` 的项目使用 `created_at` 的偏移量。
