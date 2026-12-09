@@ -9,7 +9,7 @@ All numbers and charts come from `wd2law report`; you only write the narrative.
 1. Scope from the request: period (`--since/--until YYYY-MM-DD`), milestone (`--ms M1`), person (`--member who`), all projects (`--all`).
 2. Facts: `wd2law status`, `wd2law tokens --since <start>` and `wd2law log --since <start> -n 50`. Do not read `.wd2law/` or the JSON output.
 3. Write 3-6 lines to a temp file, each a full sentence in Chinese followed by the same sentence in English (reports are always bilingual, whatever `--lang` the project uses): overall conclusion first, then slips with causes, risks with owners, next steps with dates. Use only facts from step 2.
-4. `wd2law report --summary-file <file> [filters] [--format html,svg,md,csv,json,pptx] [--open]`; default output is `.wd2law/reports/<date>/` (not committed; `--commit` to keep).
+4. `wd2law report --summary-file <file> [filters] [--format html,svg,md,csv,json,pptx] [--open]`; default output is `.wd2law/reports/<date>/` (not committed; `--commit` to keep). For a weekly or monthly report use `--period weekly|monthly` (the last complete week or month) and add `--compare` for the period before it; that makes a cron job a one-liner: `0 8 * * 1 cd <repo> && wd2law report --period weekly --compare --commit`.
 5. Give the user the paths and how to use them:
    - `report.html`: self-contained 16:9 deck — ←/→ to page, F fullscreen, T light/dark, P print to PDF.
    - `*.svg`: one chart each (flow, gantt, burndown, status, people) — drag into PowerPoint/Keynote.

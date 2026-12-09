@@ -8,13 +8,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/lesismal/wd2law/internal/report"
 	"github.com/lesismal/wd2law/internal/store"
 )
 
 func init() {
-	reg("report", "[--format html,svg,md,csv,json,pptx] [--out DIR] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]", cmdReport)
+	reg("report", "[--format html,svg,md,csv,json,pptx] [--out DIR] [--period weekly|monthly] [--compare] [--since D] [--until D] [--member who] [--ms M] [--summary T | --summary-file F] [--all] [--open] [--commit]", cmdReport)
 }
 
 func cmdReport(e *Env) error {
@@ -33,6 +34,10 @@ func cmdReport(e *Env) error {
 			return err
 		}
 	}
+	since, until, err := reportWindow(a)
+	if err != nil {
+		return err
+	}
 	if a.Bool("all") {
 		return reportAll(e)
 	}
@@ -46,10 +51,13 @@ func cmdReport(e *Env) error {
 	if !a.Bool("no-sync") {
 		autoSync(s)
 	}
-	f := report.Filter{Since: a.Str("since"), Until: a.Str("until"), Member: a.Str("member"), Milestone: a.Str("ms")}
+	f := report.Filter{Since: since, Until: until, Member: a.Str("member"), Milestone: a.Str("ms")}
 	d, err := report.Compute(s, f)
 	if err != nil {
 		return err
+	}
+	if a.Bool("compare") {
+		d.Compare = report.CompareWindow(s, since, until)
 	}
 	d.Summary = a.Str("summary")
 	if fn := a.Str("summary-file"); fn != "" {
@@ -135,6 +143,13 @@ func cmdReport(e *Env) error {
 	for _, w := range written {
 		e.printf("%s\n", w)
 	}
+	if c := d.Compare; c != nil {
+		e.printf("%s %s → %s · %s %s · %s %s · %s %s\n", e.t("vs", "对比"),
+			c.Previous.Since, c.Previous.Until,
+			e.t("done", "完成"), report.Delta(c.Previous.Done, c.Current.Done),
+			e.t("tasks added", "新增任务"), report.Delta(c.Previous.Added, c.Current.Added),
+			e.t("sessions", "会话"), report.Delta(c.Previous.Sessions, c.Current.Sessions))
+	}
 	if a.Bool("commit") {
 		if out, err := runGit(s.Root, "add", "-f", out); err != nil {
 			return fmt.Errorf("git add: %s", out)
@@ -159,15 +174,22 @@ func cmdReport(e *Env) error {
 }
 
 func reportAll(e *Env) error {
+	since, until, err := reportWindow(e.Args)
+	if err != nil {
+		return err
+	}
 	var all []*report.Data
 	for _, r := range store.Registry() {
 		s, err := store.OpenRoot(r.Root, store.DetectIdentity(r.Root, e.Args.Str("agent")))
 		if err != nil {
 			continue
 		}
-		d, err := report.Compute(s, report.Filter{Since: e.Args.Str("since"), Until: e.Args.Str("until"), Member: e.Args.Str("member")})
+		d, err := report.Compute(s, report.Filter{Since: since, Until: until, Member: e.Args.Str("member")})
 		if err != nil {
 			continue
+		}
+		if e.Args.Bool("compare") {
+			d.Compare = report.CompareWindow(s, since, until)
 		}
 		all = append(all, d)
 	}
@@ -203,4 +225,30 @@ func openFile(p string) {
 		cmd = exec.Command("xdg-open", p)
 	}
 	_ = cmd.Start()
+}
+
+// reportWindow resolves --period (last complete week or month) into --since
+// and --until, so a cron job can ask for "last week" without doing dates.
+func reportWindow(a Args) (since, until string, err error) {
+	since, until = a.Str("since"), a.Str("until")
+	p := a.Str("period")
+	if p == "" {
+		return since, until, nil
+	}
+	if since != "" || until != "" {
+		return "", "", badUsage("--period picks the window itself: use --period without --since/--until")
+	}
+	ref := store.Now()
+	switch p {
+	case "weekly", "week":
+		end := ref.AddDate(0, 0, -1)
+		for end.Weekday() != time.Sunday {
+			end = end.AddDate(0, 0, -1)
+		}
+		return end.AddDate(0, 0, -6).Format("2006-01-02"), end.Format("2006-01-02"), nil
+	case "monthly", "month":
+		first := time.Date(ref.Year(), ref.Month(), 1, 0, 0, 0, 0, ref.Location()).AddDate(0, -1, 0)
+		return first.Format("2006-01-02"), first.AddDate(0, 1, -1).Format("2006-01-02"), nil
+	}
+	return "", "", badUsage("--period wants weekly or monthly")
 }

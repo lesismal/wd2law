@@ -131,6 +131,7 @@ type Data struct {
 	Summary     string            `json:"summary,omitempty"` // agent-written narrative (optional)
 	Tokens      *TokenStats       `json:"tokens,omitempty"`
 	Teams       []TeamRow         `json:"teams,omitempty"`
+	Compare     *Compare          `json:"compare,omitempty"`
 }
 
 // TokenStats is token usage along several dimensions.

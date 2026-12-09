@@ -94,6 +94,9 @@ func (s *slide) xml() string {
 func pptxSlides(d *Data) []string {
 	var out []string
 	out = append(out, titleSlide(d).xml())
+	if d.Compare != nil {
+		out = append(out, compareSlide(d).xml())
+	}
 	out = append(out, milestoneSlide(d).xml())
 	out = append(out, inflightSlide(d).xml())
 	out = append(out, peopleSlide(d).xml())
@@ -120,6 +123,28 @@ func titleSlide(d *Data) *slide {
 		fmt.Sprintf("进行中 %d · 阻塞 %d · 超期 %d / doing %d · blocked %d · overdue %d", t.Doing+t.Review, t.Blocked, t.Overdue, t.Doing+t.Review, t.Blocked, t.Overdue))
 	s.text(mgX, 5800000, emuW-2*mgX, 400000, 1300, false, cMuted,
 		fmt.Sprintf("%s · %s · wd2law", d.Today, d.GeneratedBy))
+	return s
+}
+
+func compareSlide(d *Data) *slide {
+	s := &slide{}
+	c := d.Compare
+	header(s, "周期对比 / Period comparison")
+	s.text(mgX, 1100000, emuW-2*mgX, 400000, 1500, false, cMuted,
+		fmt.Sprintf("%s → %s  ·  %s → %s", c.Previous.Since, c.Previous.Until, c.Current.Since, c.Current.Until))
+	rows := [][3]string{
+		{"完成 / done", fmt.Sprint(c.Previous.Done), Delta(c.Previous.Done, c.Current.Done)},
+		{"新增任务 / tasks added", fmt.Sprint(c.Previous.Added), Delta(c.Previous.Added, c.Current.Added)},
+		{"会话 / sessions", fmt.Sprint(c.Previous.Sessions), Delta(c.Previous.Sessions, c.Current.Sessions)},
+		{"超期 / overdue", fmt.Sprint(c.Previous.Overdue), Delta(c.Previous.Overdue, c.Current.Overdue)},
+	}
+	y := 1600000
+	for _, r := range rows {
+		s.text(mgX, y, int(4.0*emuIn), 380000, 1500, false, cInk, r[0])
+		s.text(mgX+int(4.2*emuIn), y, int(1.2*emuIn), 380000, 1400, false, cMuted, r[1])
+		s.text(mgX+int(5.6*emuIn), y, int(4.0*emuIn), 380000, 1400, true, cInk, r[2])
+		y += 500000
+	}
 	return s
 }
 

@@ -219,7 +219,23 @@ func HTML(d *Data) string {
 	k.b.WriteString(`</div>`)
 	k.close()
 
-	// 2. milestone flow
+	// 2. this period against the one before it
+	if c := d.Compare; c != nil {
+		k.open(l["compare"], fmt.Sprintf("%s → %s  ·  %s → %s", c.Previous.Since, c.Previous.Until, c.Current.Since, c.Current.Until))
+		k.b.WriteString(`<div class="row">`)
+		k.b.WriteString(kpiText(Delta(c.Previous.Done, c.Current.Done), l["done"], "var(--done)"))
+		k.b.WriteString(kpiText(Delta(c.Previous.Added, c.Current.Added), l["created"], "var(--accent)"))
+		k.b.WriteString(kpiText(Delta(c.Previous.Sessions, c.Current.Sessions), l["sess"], "var(--doing)"))
+		late := "var(--late)"
+		if c.Current.Overdue == 0 && c.Previous.Overdue == 0 {
+			late = "var(--muted)"
+		}
+		k.b.WriteString(kpiText(Delta(c.Previous.Overdue, c.Current.Overdue), l["overdue"], late))
+		k.b.WriteString(`</div>`)
+		k.close()
+	}
+
+	// 3. milestone flow
 	k.open(l["milestones"], l["timeline"])
 	fmt.Fprintf(&k.b, `<div class="card rise" style="flex:1;display:grid;place-items:center">%s</div>`, FlowSVG(d))
 	k.b.WriteString(`<div class="legend">`)

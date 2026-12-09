@@ -22,8 +22,16 @@
   - teams (`wd2law team`): pipeline, where tasks stand, and each member's time, hand-offs, reviews and tokens
   - risks
   - summary
+  - period comparison (`--compare`)
 
   It also writes each chart as an SVG for PowerPoint, the deck itself as a native `.pptx` with editable shapes (`--format pptx`), plus Markdown/Mermaid and CSV.
+
+  **Weekly and monthly reports.** `--period weekly|monthly` picks the last complete week or month and `--compare` puts the period before it next to it, in the deck, the Markdown and the JSON. A cron job therefore needs no dates:
+
+  ```bash
+  0 8 * * 1  cd ~/work/acme && wd2law report --period weekly  --compare --commit
+  0 8 1 * *  cd ~/work/acme && wd2law report --period monthly --compare --commit
+  ```
 
 ## Install
 

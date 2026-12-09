@@ -22,8 +22,16 @@
   - 团队（`wd2law team`）：流水线、任务所处阶段，以及每个成员的用时、交出、审核和 token
   - 风险
   - 总结
+  - 周期对比（`--compare`）
 
   它还会把每张图表输出为可用于 PowerPoint 的 SVG，并把整份幻灯片导出为可编辑的原生 `.pptx`（`--format pptx`），另有 Markdown/Mermaid 和 CSV。
+
+  **周报与月报。** `--period weekly|monthly` 取上一个完整的周或月，`--compare` 把再上一期放在旁边对比（幻灯片、Markdown 和 JSON 里都有）。cron 因此不用算日期：
+
+  ```bash
+  0 8 * * 1  cd ~/work/acme && wd2law report --period weekly  --compare --commit
+  0 8 1 * *  cd ~/work/acme && wd2law report --period monthly --compare --commit
+  ```
 
 ## 安装
 

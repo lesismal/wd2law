@@ -31,6 +31,7 @@ var labels = map[string]Labels{
 		"idle": "idle", "queued": "queued", "stopped": "stopped", "new": "new", "merge": "merge", "impl": "impl", "test": "test", "stage": "Stage",
 		"merged": "merged", "sent_back": "sent back", "submits": "handed on", "approves": "approved", "time": "Time", "agent_model": "Agent", "sess": "Sessions",
 		"member": "Member", "branch": "Branch", "team_tasks": "tasks", "st_review": "review",
+		"compare": "Period comparison", "created": "tasks added",
 	},
 	"zh": {
 		"progress": "进度", "milestones": "里程碑", "tasks": "任务", "done": "已完成", "doing": "进行中",
@@ -49,6 +50,7 @@ var labels = map[string]Labels{
 		"idle": "空闲", "queued": "排队", "stopped": "已停止", "new": "新加入", "merge": "合并", "impl": "实现", "test": "测试", "stage": "阶段",
 		"merged": "已合并", "sent_back": "打回", "submits": "交出", "approves": "通过", "time": "时长", "agent_model": "Agent", "sess": "Session 数",
 		"member": "成员", "branch": "分支", "team_tasks": "任务", "st_review": "审核",
+		"compare": "周期对比", "created": "新增任务",
 	},
 }
 
@@ -119,6 +121,14 @@ func Markdown(w io.Writer, d *Data) {
 	fmt.Fprintf(w, "**%s %.1f%%** (%d/%d) · %s %d · %s %d · %s %d · %s %d · %s %d\n\n",
 		l["complete"], t.Percent, t.Done, t.Tasks-t.Dropped, l["doing"], t.Doing+t.Review, l["todo"], t.Todo,
 		l["blocked"], t.Blocked, l["overdue"], t.Overdue, l["period_done"], t.PeriodDn)
+	if c := d.Compare; c != nil {
+		fmt.Fprintf(w, "## %s\n\n| %s | %s → %s | %s → %s |\n|---|---|---|\n", l["compare"],
+			l["title"], c.Previous.Since, c.Previous.Until, c.Current.Since, c.Current.Until)
+		fmt.Fprintf(w, "| %s | %d | %d |\n", l["done"], c.Previous.Done, c.Current.Done)
+		fmt.Fprintf(w, "| %s | %d | %d |\n", l["created"], c.Previous.Added, c.Current.Added)
+		fmt.Fprintf(w, "| %s | %d | %d |\n", l["sess"], c.Previous.Sessions, c.Current.Sessions)
+		fmt.Fprintf(w, "| %s | %d | %d |\n\n", l["overdue"], c.Previous.Overdue, c.Current.Overdue)
+	}
 	if d.Summary != "" {
 		fmt.Fprintf(w, "## %s\n\n%s\n\n", l["summary"], d.Summary)
 	}

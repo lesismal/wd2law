@@ -88,7 +88,7 @@ var boolFlags = map[string]bool{
 	"open": true, "fix": true, "global": true, "project": true, "no-commit": true, "commit": true, "quiet": true, "no-sync": true,
 	"strict": true, "proj": true, "proj-all": true, "no-verify": true, "steal": true, "hooks": true, "git-hooks": true, "untracked": true,
 	"self-only": true, "no-self": true, "approve": true, "host": true, "auto": true, "keep-worktree": true, "once": true, "now": true,
-	"apply": true, "land": true, "no-deps": true, "no-secrets": true,
+	"apply": true, "land": true, "no-deps": true, "no-secrets": true, "compare": true,
 }
 
 // Parse splits argv into positionals and --flags (flags may appear anywhere).
