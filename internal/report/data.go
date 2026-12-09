@@ -262,7 +262,11 @@ func Compute(s *store.Store, f Filter) (*Data, error) {
 			row.Actual = store.FmtMinutes(t.ActualMin)
 		}
 		for _, dep := range t.Deps {
-			if st := status[dep]; st != store.TaskDone && st != store.TaskDropped {
+			st := status[dep]
+			if _, _, cross := store.SplitRef(dep); cross {
+				st = s.DepStatus(dep) // a task in a workspace member
+			}
+			if st != store.TaskDone && st != store.TaskDropped {
 				row.WaitingOn = append(row.WaitingOn, dep)
 			}
 		}

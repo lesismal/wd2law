@@ -172,10 +172,11 @@ wd2law status                         # a line per member and the combined total
 wd2law workspace show                 # plus each member's milestones and work in flight
 wd2law context                        # what each member would do next
 wd2law start web:M2-T01               # start inside web, from here
+wd2law task add M2 "Ship the SDK" --deps web:M2-T01   # a task that waits on another repo
 wd2law report                         # portfolio deck over the members
 ```
 
-Inside a member repo the project always wins, so `wd2law status` there shows that project. `workspace.yaml` keeps member paths relative to the workspace root, so a checkout that keeps the layout shares it unchanged. Cross-repo task references (`repo:M1-T03`) are their own roadmap task.
+A task in one member can wait on a task in another: `wd2law task add M0 "..." --deps api:M0-T02`. It becomes ready when that task is done or dropped, `task show` prints each dependency with its status, and `doctor` (L08) reports one that stopped resolving. Inside a member repo the project always wins, so `wd2law status` there shows that project. `workspace.yaml` keeps member paths relative to the workspace root, so a checkout that keeps the layout shares it unchanged.
 
 Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)).
 

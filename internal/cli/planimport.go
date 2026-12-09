@@ -314,7 +314,7 @@ func addPlanTask(s *store.Store, msID string, pt *planTask) (*store.Task, bool, 
 	t := &store.Task{Meta: s.NewMeta(id, pt.title, store.TaskTodo), Milestone: msID}
 	setAttrs(s, &t.Meta, pt.attrs)
 	if v := pt.attrs["deps"]; v != "" {
-		t.Deps = upper(strings.Split(strings.ReplaceAll(v, " ", ""), ","))
+		t.Deps = normalizeDeps(strings.Split(strings.ReplaceAll(v, " ", ""), ","))
 	}
 	if len(pt.accept) > 0 {
 		t.Body = acceptBody(pt.accept)

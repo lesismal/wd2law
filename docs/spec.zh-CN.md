@@ -71,7 +71,7 @@
 - `report` 把汇总幻灯片写到 `.wd2law/reports/<日期>/portfolio.html`；
 - `start <成员>[:<任务>]` 在该成员仓库里执行原来的 start，因此可以从一处推进整个工作区。
 
-跨仓库任务引用（`repo:M1-T03`）属于任务本身，不写进 `workspace.yaml`。
+任务依赖可以指向成员仓库里的任务：`wd2law task add M0 "..." --deps api:M1-T03`（成员名，或它在工作区里的路径，然后 `:`，然后任务 ID）。只有当那个任务完成或放弃时，本任务才算就绪；`task show` 会列出每个依赖及其状态，`task add`/`task set` 会拒绝无法解析的引用；`start` 的提示和报告的等待列表也据此计算。引用后来无法解析时，`doctor` 以 L08 报告。引用属于任务本身，不写进 `workspace.yaml`。
 
 ## 记录
 
@@ -95,7 +95,7 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 
 - `session start` 认领任务：写入任务文件和 `<git common dir>/wd2law/claims.json`，同一仓库的多个 worktree 在提交 `.wd2law/` 之前也能互相看到。其他工作目录的 session 持有有效认领时，`session start` 会失败，加 `--steal` 才能接手。认领在以下情况结束：session 关闭；任务 done 或 dropped；session 超过 `claim_ttl` 没有活动。各 worktree 在锁（`<git common dir>/wd2law/shared.lock`）内检查和写入认领，两个同时开始的 session 不会认领同一个任务；进程意外退出留下的锁 10 秒后失效。
 - 提交：`checkpoint`、`close` 把本 session 自己的提交关联到 session 及其任务。范围是 `start_commit..HEAD`，作者为 `git config user.email`，不含 merge 和只改 `.wd2law/` 的提交。同时满足以下条件的提交算作"不属于任何任务"：不在这些记录里；没有 `Wd2law-Task` trailer；不在任何 session 时间窗内（时间窗延续到 session 关闭后 1 小时）。`wd2law task adopt` 为这些提交补建已完成任务。
-- `wd2law doctor` 记录检查：L01 标题、L02 日期、L03 无证据完成、L04 缺验收标准、L05 决策缺节、L06 未归属提交、L07 长期无进展。规则 ID 固定不变，新规则使用新 ID。
+- `wd2law doctor` 记录检查：L01 标题、L02 日期、L03 无证据完成、L04 缺验收标准、L05 决策缺节、L06 未归属提交、L07 长期无进展、L08 无法解析的跨仓库依赖。规则 ID 固定不变，新规则使用新 ID。
 
 ## 历史（中途接入）
 

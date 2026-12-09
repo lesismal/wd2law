@@ -172,10 +172,11 @@ wd2law status                         # 每个成员一行，外加合计
 wd2law workspace show                 # 再加上每个成员的里程碑和进行中的工作
 wd2law context                        # 每个成员接下来要做什么
 wd2law start web:M2-T01               # 从这里进入 web 开始工作
+wd2law task add M2 "发布 SDK" --deps web:M2-T01   # 依赖另一个仓库的任务
 wd2law report                         # 覆盖所有成员的汇总幻灯片
 ```
 
-在成员仓库里项目总是优先，所以那里的 `wd2law status` 显示该项目自己。`workspace.yaml` 的成员路径相对工作区根，布局相同的检出因此共用同一个文件。跨仓库任务引用（`repo:M1-T03`）是 roadmap 里单独的任务。
+一个成员里的任务可以等待另一个成员里的任务：`wd2law task add M0 "..." --deps api:M0-T02`。那个任务完成或放弃后它才就绪，`task show` 会显示每个依赖及其状态，`doctor`（L08）报告后来无法解析的引用。在成员仓库里项目总是优先，所以那里的 `wd2law status` 显示该项目自己。`workspace.yaml` 的成员路径相对工作区根，布局相同的检出因此共用同一个文件。
 
 批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。
 

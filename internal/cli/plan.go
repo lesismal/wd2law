@@ -10,7 +10,7 @@ import (
 
 func init() {
 	reg("ms", "add \"<title>\" [--due D] [--start D] [--owner who] [--budget 2M|$5] [--desc T] | set <M> [--status S] [--title T] [--due D] [--start D] [--owner who] [--budget B] | show <M>", cmdMs)
-	reg("task", "add <M> \"<title>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--budget 2M|$5] [--deps M1-T01] [--accept \"...\"]... | set <ID> [--status S] [same flags] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next [--all] | adopt <commit|a..b|--untracked> --ms M \"<title>\"   (adopt: a done task for commits made outside any session, dated and owned by the commits)", cmdTask)
+	reg("task", "add <M> \"<title>\" [--due D] [--start D] [--owner who] [--assignee a,b] [--reviewer who] [--est 2h] [--budget 2M|$5] [--deps M1-T01|api:M1-T03] [--accept \"...\"]... | set <ID> [--status S] [same flags] [--note T] | show <ID> | list [--ms M] [--status S] [--member who] | next [--all] | adopt <commit|a..b|--untracked> --ms M \"<title>\"   (adopt: a done task for commits made outside any session, dated and owned by the commits)", cmdTask)
 	reg("plan", "import <file|-> [--dry-run] | draft [--since REV|DATE] [--by tag|month] [--json]   import: create milestones and tasks from a Markdown outline (see the wd2law skill); draft: print an outline of the git history to edit and import", cmdPlan)
 	reg("decide", "\"<title>\" [--status proposed|accepted] [--context T] [--decision T] [--consequences T] [--refs a,b] | set <D> [--status S] [--by D] [--title T] | list", cmdDecide)
 	reg("log", "[-n 20] [--since D] [--id X] [--kind K] [--json]   event history", cmdLog)
@@ -309,7 +309,10 @@ func cmdTask(e *Env) error {
 			return err
 		}
 		if a.Has("deps") {
-			t.Deps = upper(a.List("deps"))
+			t.Deps = normalizeDeps(a.List("deps"))
+			if err := s.CheckRefs(t.Deps); err != nil {
+				return err
+			}
 		}
 		if acc := a.Raw("accept"); len(acc) > 0 {
 			t.Body = replaceSection(t.Body, "Acceptance", acceptBody(acc))
@@ -344,7 +347,15 @@ func cmdTask(e *Env) error {
 		e.printf("owner %s · assignees %s · reviewer %s · start %s · due %s · est %s · actual %s\n",
 			t.Owner, strings.Join(t.Assignees, ","), t.Reviewer, t.PlannedStart, t.Due, t.Estimate, t.Actual)
 		if len(t.Deps) > 0 {
-			e.printf("deps %s\n", strings.Join(t.Deps, ","))
+			var parts []string
+			for _, d := range t.Deps {
+				st := s.DepStatus(d)
+				if st == "" {
+					st = "?"
+				}
+				parts = append(parts, d+" ("+st+")")
+			}
+			e.printf("deps %s\n", strings.Join(parts, ", "))
 		}
 		if t.Budget != "" {
 			budgetNotes(e, s, []string{t.ID})
@@ -422,7 +433,10 @@ func addTask(e *Env, s *store.Store, msID, title string) (*store.Task, error) {
 		return nil, err
 	}
 	t.Title = title
-	t.Deps = upper(a.List("deps"))
+	t.Deps = normalizeDeps(a.List("deps"))
+	if err := s.CheckRefs(t.Deps); err != nil {
+		return nil, err
+	}
 	t.Body = acceptBody(a.Raw("accept"))
 	if err := s.SaveTask(t); err != nil {
 		return nil, err
@@ -434,6 +448,19 @@ func addTask(e *Env, s *store.Store, msID, title string) (*store.Task, error) {
 func upper(l []string) []string {
 	for i := range l {
 		l[i] = strings.ToUpper(l[i])
+	}
+	return l
+}
+
+// normalizeDeps upper-cases task ids, keeping a workspace member name as
+// written: "api:m1-t03" and "M1-T03" become "api:M1-T03" and "M1-T03".
+func normalizeDeps(l []string) []string {
+	for i, d := range l {
+		if member, id, cross := store.SplitRef(d); cross {
+			l[i] = member + ":" + strings.ToUpper(id)
+			continue
+		}
+		l[i] = strings.ToUpper(d)
 	}
 	return l
 }
@@ -480,7 +507,8 @@ func nextTask(s *store.Store) *store.Task {
 			}
 			ready := true
 			for _, d := range t.Deps {
-				if st[d] != store.TaskDone && st[d] != store.TaskDropped {
+				st := s.DepStatus(d)
+				if st != store.TaskDone && st != store.TaskDropped {
 					ready = false
 				}
 			}

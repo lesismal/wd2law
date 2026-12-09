@@ -27,6 +27,10 @@ type Store struct {
 	// written only by the team's lead, and this checkout's sessions, events and
 	// usage go to local/ (git-ignored), from where the lead imports them.
 	Member bool
+
+	// depMembers caches the stores of workspace members resolved for
+	// cross-repo dependencies, keyed by their root.
+	depMembers map[string]*Store
 }
 
 // ErrMemberWrite refuses a record write in a team member's checkout.
@@ -75,6 +79,12 @@ func Open(start string, who Identity) (*Store, error) {
 
 // OpenRoot opens the project rooted exactly at root.
 func OpenRoot(root string, who Identity) (*Store, error) {
+	return openRoot(root, who, true)
+}
+
+// openRoot opens a project; setZone is false when another project is already
+// being displayed with its own timezone (a workspace member's task states).
+func openRoot(root string, who Identity, setZone bool) (*Store, error) {
 	s := &Store{Root: root, Dir: filepath.Join(root, DirName)}
 	p := &Project{}
 	if err := readYAML(filepath.Join(s.Dir, "project.yaml"), p); err != nil {
@@ -87,7 +97,9 @@ func OpenRoot(root string, who Identity) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("project.yaml timezone: %w", err)
 	}
-	SetZone(loc)
+	if setZone {
+		SetZone(loc)
+	}
 	s.Project = p
 	s.Who = who
 	if team, member := s.TeamCtx(); team != "" && member != "" && member != "lead" {

@@ -17,7 +17,7 @@ Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to 
 | where are we / resume | `wd2law context`, `wd2law status`, `wd2law continue [task]` |
 | sessions | `wd2law session show [id]`, `session list`, `session pause`, `session resume ID`, `session close` |
 | milestones | `wd2law ms add "T" --due D --owner who`, `ms set M --status S`, `ms show M` |
-| tasks | `wd2law task add M "T" --due D --accept "..." [--budget 2M]`, `task set ID --status S --note "..."`, `task show ID`, `task next` |
+| tasks | `wd2law task add M "T" --due D --accept "..." [--budget 2M] [--deps api:M1-T03]`, `task set ID --status S --note "..."`, `task show ID`, `task next` |
 | work done outside a session | `wd2law task adopt <commit\|a..b\|--untracked> --ms M "T"` |
 | many at once | `wd2law plan import - [--dry-run]` (outline on stdin) |
 | joining a repo with history | `wd2law plan draft > plan.md` → edit → `plan import --dry-run plan.md` → `plan import plan.md` (references/planning.md) |
@@ -28,8 +28,8 @@ Flow: `wd2law` (the context) → `wd2law start [task]` (or `wd2law continue` to 
 | team of agents | `wd2law team [M\|task] ["goal"]` (this session leads), `team add <role> [--task ids]` (wd2law starts the member) or `wd2law spawn <role>` (your agent starts it), `team status`, `team msg`, `team inbox [--wait]`, `team merge`, `done` closes it — references/team.md |
 | long-running team, requirement queue | `wd2law want "..." [--prio high]`, `want link R<n> <tasks>`, `wd2law loop [M] ["goal"] [--for 8h]` (no lead agent: wd2law merges, staffs and restarts; `--once` for one tick), `loop status/pause/stop/land` — references/team.md (Loop) |
 | other agent app or account | `wd2law load [--agent claude,codex,dsh] [--dry-run]`: after switching, adds every registered project to Claude desktop environments, Codex projects and DeepSeek Harness workspaces (only adds) |
-| several repos as one | in a directory of repos, `wd2law workspace init --name acme`, `workspace add <dir>...` (each a wd2law project), then `status` / `context` / `workspace show` view them together and `wd2law start <member>[:<task>]` starts work inside that member; `report` writes a portfolio deck; `workspace remove` |
-| installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `update [--dry-run] [--all]` (upgrade wd2law, refresh installs, migrate and refresh this project; when `wd2law` says the project needs it), `doctor` (✗ problems, ⚠ L01–L07 record quality), `security` (secrets S01–S10, dependency scanners V01; a fix task per new finding, `wd2law:allow` marks a false positive) |
+| several repos as one | in a directory of repos, `wd2law workspace init --name acme`, `workspace add <dir>...` (each a wd2law project), then `status` / `context` / `workspace show` view them together and `wd2law start <member>[:<task>]` starts work inside that member; `report` writes a portfolio deck; `workspace remove`. A task may wait on another repo: `task add M0 "T" --deps api:M0-T02` |
+| installs, checks | `wd2law install [--agent a,b] [--dry-run] [--hooks] [--git-hooks]`, `uninstall`, `update [--dry-run] [--all]` (upgrade wd2law, refresh installs, migrate and refresh this project; when `wd2law` says the project needs it), `doctor` (✗ problems, ⚠ L01–L08 record quality), `security` (secrets S01–S10, dependency scanners V01; a fix task per new finding, `wd2law:allow` marks a false positive) |
 
 Statuses — milestone: planned active done dropped; task: todo doing review done blocked dropped. Dates are YYYY-MM-DD. People: a name or `me`; agents are detected automatically (override `--agent <name>`).
 

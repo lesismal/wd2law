@@ -105,13 +105,9 @@ func cmdSession(e *Env) error {
 			if intent == "" {
 				intent = t.Title
 			}
-			st := map[string]string{}
 			for _, d := range t.Deps {
-				if dt, err := s.Task(d); err == nil {
-					st[d] = dt.Status
-				}
-				if st[d] != store.TaskDone && st[d] != store.TaskDropped {
-					warn = append(warn, fmt.Sprintf("%s waits on %s [%s]", t.ID, d, st[d]))
+				if st := s.DepStatus(d); st != store.TaskDone && st != store.TaskDropped {
+					warn = append(warn, fmt.Sprintf("%s waits on %s [%s]", t.ID, d, st))
 				}
 			}
 			if t.Status == store.TaskTodo || t.Status == store.TaskBlocked {

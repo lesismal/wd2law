@@ -370,6 +370,13 @@ func snapshotTask(s *store.Store, lt *liveTeam, t *store.Task, inScope map[strin
 			lt0.Deps = append(lt0.Deps, d)
 			continue
 		}
+		if _, _, cross := store.SplitRef(d); cross {
+			// another repo's task: the plan holds this task back, the team does not
+			if st := s.DepStatus(d); st != store.TaskDone && st != store.TaskDropped && warn != nil {
+				*warn = append(*warn, fmt.Sprintf("%s waits on %s [%s], in another repo", t.ID, d, st))
+			}
+			continue
+		}
 		if dt, err := s.Task(d); err == nil && dt.Status != store.TaskDone && dt.Status != store.TaskDropped && warn != nil {
 			*warn = append(*warn, fmt.Sprintf("%s waits on %s [%s], outside the team", t.ID, d, dt.Status))
 		}

@@ -27,6 +27,7 @@ var lintRules = map[string]string{
 	"L05": "decision-sections",
 	"L06": "untracked-commits",
 	"L07": "stale",
+	"L08": "cross-repo-deps",
 }
 
 var idLike = regexp.MustCompile(`(?i)^(M\d+(-T\d+)?|D\d+|S\d{8}-\d{6})$`)
@@ -131,6 +132,16 @@ func lint(s *store.Store) []Finding {
 		}
 		if t.Status == store.TaskDone && !inSession[t.ID] && !importedDone[t.ID] && !adopted[t.ID] && len(t.Commits) == 0 {
 			add("L03", t.ID, "done but no session or commit worked on it")
+		}
+		if open {
+			for _, d := range t.Deps {
+				if _, _, cross := store.SplitRef(d); !cross {
+					continue
+				}
+				if err := s.CheckRef(d); err != nil {
+					add("L08", t.ID, "%v", err)
+				}
+			}
 		}
 		if t.Status == store.TaskDoing {
 			if ts, ok := store.ParseTime(last[t.ID]); ok && ts.Before(cut) {

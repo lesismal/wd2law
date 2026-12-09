@@ -107,7 +107,11 @@ func (w *Workspace) Find(wsRoot, key string) *WorkspaceRepo {
 	if m := w.Member(key); m != nil {
 		return m
 	}
-	abs, err := filepath.Abs(key)
+	p := key
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(wsRoot, p)
+	}
+	abs, err := filepath.Abs(p)
 	if err != nil {
 		return nil
 	}
@@ -158,4 +162,110 @@ func (w *Workspace) Remove(wsRoot, key string) *WorkspaceRepo {
 	}
 	w.Members = keep
 	return m
+}
+
+// SplitRef splits a cross-repo dependency "member:M1-T03" into its member and
+// task parts. ok is false for a dependency inside this project ("M1-T03").
+func SplitRef(dep string) (member, task string, ok bool) {
+	i := strings.IndexByte(dep, ':')
+	if i <= 0 || i == len(dep)-1 {
+		return "", dep, false
+	}
+	return dep[:i], dep[i+1:], true
+}
+
+// DepStatus is the status of a dependency: a task here ("M1-T03"), or a task in
+// a workspace member ("api:M1-T03"). "" means it cannot be resolved: no
+// workspace, an unknown member, or no such task.
+func (s *Store) DepStatus(dep string) string {
+	member, id, cross := SplitRef(dep)
+	if !cross {
+		if t, err := s.Task(id); err == nil {
+			return t.Status
+		}
+		return ""
+	}
+	ms := s.memberStore(member)
+	if ms == nil {
+		return ""
+	}
+	if t, err := ms.Task(id); err == nil {
+		return t.Status
+	}
+	return ""
+}
+
+// CheckRef reports why a cross-repo dependency does not resolve; nil for a
+// dependency inside this project or one that resolves.
+func (s *Store) CheckRef(dep string) error {
+	member, id, cross := SplitRef(dep)
+	if !cross {
+		return nil
+	}
+	root, err := FindWorkspace(s.Root)
+	if err != nil {
+		return fmt.Errorf("%s: a cross-repo dependency needs a workspace (run `wd2law workspace init` in the directory above, then `wd2law workspace add` this repo)", dep)
+	}
+	w, err := OpenWorkspace(root)
+	if err != nil {
+		return err
+	}
+	m := w.Find(root, member)
+	if m == nil {
+		return fmt.Errorf("%s: no member %q in workspace %s", dep, member, w.Name)
+	}
+	mroot := w.Root(root, m)
+	if _, err := os.Stat(filepath.Join(mroot, DirName, "project.yaml")); err != nil {
+		return fmt.Errorf("%s: member %s is not checked out at %s", dep, m.Name, m.Path)
+	}
+	ms := s.memberStore(member)
+	if ms == nil {
+		return fmt.Errorf("%s: cannot open member %s", dep, m.Name)
+	}
+	if _, err := ms.Task(id); err != nil {
+		return fmt.Errorf("%s: %v", dep, err)
+	}
+	return nil
+}
+
+// CheckRefs checks every cross-repo dependency of a task, returning the first
+// problem.
+func (s *Store) CheckRefs(deps []string) error {
+	for _, d := range deps {
+		if _, _, cross := SplitRef(d); cross {
+			if err := s.CheckRef(d); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// memberStore opens a workspace member named (or pathed) member, once.
+func (s *Store) memberStore(member string) *Store {
+	root, err := FindWorkspace(s.Root)
+	if err != nil {
+		return nil
+	}
+	w, err := OpenWorkspace(root)
+	if err != nil {
+		return nil
+	}
+	m := w.Find(root, member)
+	if m == nil {
+		return nil
+	}
+	mroot := w.Root(root, m)
+	if ms, ok := s.depMembers[mroot]; ok {
+		return ms
+	}
+	ms, err := openRoot(mroot, s.Who, false)
+	if err != nil {
+		ms = nil
+	}
+	if s.depMembers == nil {
+		s.depMembers = map[string]*Store{}
+	}
+	s.depMembers[mroot] = ms
+	return ms
 }

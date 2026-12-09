@@ -16,7 +16,7 @@ import (
 func init() {
 	reg("install", "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run] [--hooks] [--git-hooks]   (default: agents found on this machine)", cmdInstall)
 	reg("uninstall", "[--agent a,b] [--project] [--git-hooks]   remove only files and hooks wd2law installed", cmdUninstall)
-	reg("doctor", "[--fix] [--strict] [--json]   check data, rules blocks, installs and record quality (L01–L07)", cmdDoctor)
+	reg("doctor", "[--fix] [--strict] [--json]   check data, rules blocks, installs and record quality (L01–L08)", cmdDoctor)
 }
 
 func agentsArg(e *Env) ([]install.Adapter, error) {
@@ -255,6 +255,9 @@ func cmdDoctor(e *Env) error {
 			report("%s: unknown status %q", t.ID, t.Status)
 		}
 		for _, d := range t.Deps {
+			if _, _, cross := store.SplitRef(d); cross {
+				continue // a workspace member's task; lint rule L08 checks it
+			}
 			if !ids[d] {
 				report("%s: dependency %s does not exist", t.ID, d)
 			}

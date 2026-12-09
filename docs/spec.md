@@ -71,7 +71,7 @@ An optional layer above projects: one directory whose repos are viewed and drive
 - `report` writes a portfolio deck to `.wd2law/reports/<date>/portfolio.html`;
 - `start <member>[:<task>]` runs the usual start inside that member's repo, so a workspace is driven from one place.
 
-Cross-repo task references (`repo:M1-T03`) are part of a task, not of `workspace.yaml`.
+A task dependency may name a member's task instead of one here: `wd2law task add M0 "..." --deps api:M1-T03` (member name, or its path in the workspace, then `:`, then the task id). Readiness counts that task as met only when it is done or dropped, `task show` prints each dependency with its status, and `task add`/`task set` refuse a reference that does not resolve. The `start` warning and the report's waiting list follow it too. `doctor` reports a reference that has stopped resolving as L08. A reference belongs to the task, not to `workspace.yaml`.
 
 ## Records
 
@@ -96,7 +96,7 @@ Conventions wd2law itself reads (`project.yaml` `conventions`; not copied into t
 
 - `session start` claims its tasks. The claim is written to the task and to `<git common dir>/wd2law/claims.json`, so the repository's worktrees see each other before `.wd2law/` is committed. A live claim held by a session of another checkout makes `session start` fail unless `--steal` is given. A claim ends when the session closes, when the task is done or dropped, or after `claim_ttl` without session activity. Worktrees check and write the claims under a lock (`<git common dir>/wd2law/shared.lock`), so two sessions starting at once cannot both claim one task; a lock left by a process that died is broken after 10 seconds.
 - Commits: `checkpoint` and `close` link the session's own commits (`start_commit..HEAD`, author = `git config user.email`, no merges, not only `.wd2law/` changes) to the session and its tasks. A commit counts as untracked when it is in none of those lists, has no `Wd2law-Task` trailer, and falls outside every session window (a window runs until 1 hour after the session closes). `wd2law task adopt` turns such commits into a finished task.
-- `wd2law doctor` record checks: L01 title, L02 dates, L03 done without evidence, L04 no acceptance criteria, L05 decision sections, L06 untracked commits, L07 stale. Rule ids are stable, and new rules get new ids.
+- `wd2law doctor` record checks: L01 title, L02 dates, L03 done without evidence, L04 no acceptance criteria, L05 decision sections, L06 untracked commits, L07 stale, L08 cross-repo dependency that does not resolve. Rule ids are stable, and new rules get new ids.
 
 ## History (joining a project midway)
 
