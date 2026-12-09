@@ -145,6 +145,8 @@ wd2law team merge                           # no-ff，按依赖顺序；冲突�
 wd2law done "导出功能完成"                    # 结束团队：停止成员、导入记录、移除 worktree
 ```
 
+等待另一个仓库的任务（`--deps api:M1-T03`）在对方完成前不会派给成员，完成后自动就绪；`team status` 和 `loop status` 会给出在那个仓库里执行的一条命令（`wd2law -C ../api start M1-T03`）。用里程碑开始的团队还会自动纳入之后添加到该里程碑的任务，计划变长不需要 `team add`。
+
 成员运行 `wd2law team join TM1 dev1`（由 wd2law 启动的成员直接 `wd2law start` 即可），在任务分支上提交，用 `wd2law done` 结束本阶段：任务交给下一个角色的成员，最后进入主管的合并队列。review 和测试成员用 `wd2law done` 通过，用 `wd2law team review <任务> --changes "..."` 退回。成员之间可以直接发消息（`wd2law team msg rev1 "..."`，默认抄送主管），也可以发给主管。计划只由主管写入：成员的进展在主管那边运行 wd2law 时记入记录。详见[团队参考](content/skills/wd2law/references/team.md)。
 
 ### Loop：长时间运行的团队与需求队列

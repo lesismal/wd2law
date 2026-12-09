@@ -56,6 +56,14 @@ func cmdTeam(e *Env) error {
 			e.printf("%s\n", e.t("no team running", "没有运行中的团队"))
 			return nil
 		}
+		if me == "lead" {
+			for _, id := range refreshScope(s, lt) {
+				e.printf("%s %s\n", e.t("took in", "纳入"), id)
+			}
+			if x, err := loadLive(s, lt.ID); err == nil {
+				lt = x
+			}
+		}
 		if e.Args.Bool("json") {
 			return e.jsonOut(map[string]any{"team": lt, "me": me, "todo": leadTodo(e, s, lt)})
 		}
@@ -303,7 +311,12 @@ func teamLead(e *Env) error {
 	x.Title = x.Intent
 	x.Body = "## Log\n" + logLine(s, "start", x.Intent)
 	lt := &liveTeam{ID: id, Goal: goal, Mode: mode, Pipeline: pipeline, Branch: branch, LeadRoot: s.Root, LeadSession: x.ID,
-		Auto: a.Bool("auto"), CC: s.Project.Conventions["team_cc"] != "false", Read: map[string]int{}}
+		Auto: a.Bool("auto"), CC: s.Project.Conventions["team_cc"] != "false", Read: map[string]int{}, store: s}
+	for _, sc := range scope {
+		if msID.MatchString(sc) {
+			lt.addScopeMS(sc)
+		}
+	}
 	inScope := map[string]bool{}
 	for _, t := range tasks {
 		inScope[t.ID] = true
@@ -366,15 +379,14 @@ func teamLead(e *Env) error {
 func snapshotTask(s *store.Store, lt *liveTeam, t *store.Task, inScope map[string]bool, warn *[]string) *liveTask {
 	lt0 := &liveTask{ID: t.ID, Title: t.Title, Accept: acceptItems(t), Stage: lt.first()}
 	for _, d := range t.Deps {
-		if inScope[d] {
-			lt0.Deps = append(lt0.Deps, d)
+		if _, _, cross := store.SplitRef(d); cross {
+			// another repo in the workspace: resolved when the team looks at
+			// readiness, so the task starts by itself once that repo is done
+			lt0.Cross = append(lt0.Cross, d)
 			continue
 		}
-		if _, _, cross := store.SplitRef(d); cross {
-			// another repo's task: the plan holds this task back, the team does not
-			if st := s.DepStatus(d); st != store.TaskDone && st != store.TaskDropped && warn != nil {
-				*warn = append(*warn, fmt.Sprintf("%s waits on %s [%s], in another repo", t.ID, d, st))
-			}
+		if inScope[d] {
+			lt0.Deps = append(lt0.Deps, d)
 			continue
 		}
 		if dt, err := s.Task(d); err == nil && dt.Status != store.TaskDone && dt.Status != store.TaskDropped && warn != nil {
@@ -408,6 +420,11 @@ func addScope(e *Env, s *store.Store, lt *liveTeam, pos []string) ([]string, err
 	}
 	var added []string
 	_, err := updateLive(s, lt.ID, func(l *liveTeam) error {
+		for _, p := range pos {
+			if msID.MatchString(p) {
+				l.addScopeMS(strings.ToUpper(p))
+			}
+		}
 		inScope := map[string]bool{}
 		for _, t := range l.Tasks {
 			inScope[t.ID] = true
@@ -432,6 +449,67 @@ func addScope(e *Env, s *store.Store, lt *liveTeam, pos []string) ([]string, err
 		}
 	}
 	return added, err
+}
+
+// addScopeMS remembers a milestone the team takes work from.
+func (lt *liveTeam) addScopeMS(ms string) {
+	for _, m := range lt.Scope {
+		if m == ms {
+			return
+		}
+	}
+	lt.Scope = append(lt.Scope, ms)
+}
+
+// refreshScope takes in tasks added to the team's milestones after it started,
+// so a plan that grows while the team runs needs no `team add` from anyone.
+func refreshScope(s *store.Store, lt *liveTeam) []string {
+	if lt == nil || len(lt.Scope) == 0 {
+		return nil
+	}
+	var added []string
+	_, _ = updateLive(s, lt.ID, func(l *liveTeam) error {
+		inScope := map[string]bool{}
+		for _, t := range l.Tasks {
+			inScope[t.ID] = true
+		}
+		for _, ms := range l.Scope {
+			ts, err := s.Tasks(ms)
+			if err != nil {
+				continue
+			}
+			for _, t := range ts {
+				if inScope[t.ID] || t.Status == store.TaskDone || t.Status == store.TaskDropped {
+					continue
+				}
+				l.Tasks = append(l.Tasks, snapshotTask(s, l, t, inScope, nil))
+				inScope[t.ID] = true
+				added = append(added, t.ID)
+			}
+		}
+		return nil
+	})
+	for _, id := range added {
+		if t, err := s.Task(id); err == nil && t.Stage == "" {
+			t.Stage = lt.first()
+			_ = s.SaveTask(t)
+		}
+	}
+	return added
+}
+
+// crossRepoCmd is the one command that works a dependency in another repo from
+// the team's checkout.
+func crossRepoCmd(s *store.Store, dep string) string {
+	root, task, err := s.RefTarget(dep)
+	if err != nil {
+		return fmt.Sprintf("%s (%v)", dep, err)
+	}
+	p := root
+	if rel, err := filepath.Rel(s.Root, root); err == nil {
+		p = rel
+	}
+	return fmt.Sprintf("wd2law -C %s start %s", shellQuote(p), task)
 }
 
 func nextTeamID(s *store.Store) string {
@@ -1008,7 +1086,8 @@ func printTasks(e *Env, lt *liveTeam) {
 			} else if lt.depsDone(t) {
 				where += e.t(" (no member)", "（无成员）")
 			} else {
-				where += e.t(" (waits on ", "（等待 ") + strings.Join(t.Deps, ",") + e.t(")", "）")
+				wait := append(append([]string{}, t.Deps...), lt.crossWait(t)...)
+				where += e.t(" (waits on ", "（等待 ") + strings.Join(wait, ",") + e.t(")", "）")
 			}
 		}
 		if t.Rounds > 0 {
@@ -1086,13 +1165,33 @@ func leadTodo(e *Env, s *store.Store, lt *liveTeam) []string {
 	}
 	var merge []string
 	done := 0
+	waiting := map[string]bool{}
 	for _, t := range lt.Tasks {
 		switch {
 		case t.Stage == stageDone:
 			done++
 		case t.Stage == stageMerge:
 			merge = append(merge, t.ID)
-		case t.Owners[t.Stage] == "" && lt.depsDone(t) && !lt.Auto:
+		case !lt.depsDone(t):
+			// a task held back by another repo: say where it waits and what
+			// to run there, instead of leaving the lead to work it out
+			for _, d := range t.Cross {
+				st := "?"
+				if lt.store != nil {
+					st = lt.store.DepStatus(d)
+				}
+				if st == store.TaskDone || st == store.TaskDropped {
+					continue
+				}
+				key := t.ID + "|" + d
+				if waiting[key] {
+					continue
+				}
+				waiting[key] = true
+				out = append(out, fmt.Sprintf(e.t("%s waits on %s [%s], another repo: %s",
+					"%s 在等另一个仓库的 %s [%s]：%s"), t.ID, d, st, crossRepoCmd(s, d)))
+			}
+		case t.Owners[t.Stage] == "" && !lt.Auto:
 			out = append(out, fmt.Sprintf(e.t("%s (%s) has no member: `wd2law team add %s --task %s` or `wd2law team assign %s <member>`",
 				"%s（%s）没有成员：`wd2law team add %s --task %s` 或 `wd2law team assign %s <成员>`"), t.ID, t.Stage, t.Stage, t.ID, t.ID))
 		}

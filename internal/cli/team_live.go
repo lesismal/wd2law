@@ -47,6 +47,10 @@ type liveTeam struct {
 	Roles  map[string]int `json:"roles,omitempty"`  // members the loop keeps per role
 	Loop   *loopState     `json:"loop,omitempty"`   // the driver's state
 	Intake []intakeReq    `json:"intake,omitempty"` // requirements members asked for, not yet recorded by the lead
+	Scope  []string       `json:"scope,omitempty"`  // milestones whose tasks the team keeps taking in
+
+	// store is the project the team is loaded from; not saved.
+	store *store.Store `json:"-"`
 }
 
 type liveMember struct {
@@ -79,7 +83,8 @@ type liveTask struct {
 	ID      string            `json:"id"`
 	Title   string            `json:"title"`
 	Accept  []string          `json:"accept,omitempty"`
-	Deps    []string          `json:"deps,omitempty"` // deps inside the team's scope
+	Deps    []string          `json:"deps,omitempty"`  // deps inside the team's scope
+	Cross   []string          `json:"cross,omitempty"` // deps in another repo: member:M1-T03
 	Stage   string            `json:"stage"`
 	Owners  map[string]string `json:"owners,omitempty"` // stage → member
 	Branch  string            `json:"branch,omitempty"`
@@ -141,6 +146,7 @@ func loadLive(s *store.Store, id string) (*liveTeam, error) {
 	if lt.Read == nil {
 		lt.Read = map[string]int{}
 	}
+	lt.store = s
 	return lt, nil
 }
 
@@ -244,14 +250,40 @@ func (lt *liveTeam) nextStage(st string) string {
 	return stageMerge
 }
 
-// depsDone reports whether a task's deps in the team are merged.
+// depsDone reports whether a task's deps are met: the ones in the team merged,
+// the ones in another repo of the workspace done or dropped. A cross-repo dep
+// is read from that repo every time, so the task turns ready by itself when the
+// other repo finishes it, and no one has to add it again.
 func (lt *liveTeam) depsDone(t *liveTask) bool {
 	for _, d := range t.Deps {
 		if x := lt.task(d); x != nil && x.Stage != stageDone {
 			return false
 		}
 	}
+	for _, d := range t.Cross {
+		if lt.store == nil {
+			return false
+		}
+		if st := lt.store.DepStatus(d); st != store.TaskDone && st != store.TaskDropped {
+			return false
+		}
+	}
 	return true
+}
+
+// crossWait lists a task's cross-repo deps with their current status.
+func (lt *liveTeam) crossWait(t *liveTask) []string {
+	out := make([]string, 0, len(t.Cross))
+	for _, d := range t.Cross {
+		st := "?"
+		if lt.store != nil {
+			if x := lt.store.DepStatus(d); x != "" {
+				st = x
+			}
+		}
+		out = append(out, d+" ["+st+"]")
+	}
+	return out
 }
 
 // ownerFor picks the member for a task's stage: the one assigned, else the

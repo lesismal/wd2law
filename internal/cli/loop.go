@@ -460,9 +460,17 @@ func loopTick(e *Env, s *store.Store, id string) (bool, error) {
 	if L.Paused {
 		return false, beat(s, id)
 	}
-	// requirements
+	// requirements, and tasks added to the team's milestones since the last tick
 	for _, l := range loopIntake(e, s, id) {
 		e.printf("· %s\n", l)
+	}
+	if lt, err = loadLive(s, id); err == nil {
+		for _, idTask := range refreshScope(s, lt) {
+			e.printf("· %s %s\n", e.t("took in", "纳入"), idTask)
+		}
+	}
+	if lt, err = loadLive(s, id); err != nil {
+		return false, err
 	}
 	// merges
 	if lt, err = loadLive(s, id); err != nil {

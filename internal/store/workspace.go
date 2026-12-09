@@ -269,3 +269,25 @@ func (s *Store) memberStore(member string) *Store {
 	s.depMembers[mroot] = ms
 	return ms
 }
+
+// RefTarget resolves a cross-repo dependency to the member's root and the task
+// id it names, so a caller can point the user at the checkout to work in.
+func (s *Store) RefTarget(dep string) (root, task string, err error) {
+	member, id, cross := SplitRef(dep)
+	if !cross {
+		return "", "", fmt.Errorf("%s is not a cross-repo dependency", dep)
+	}
+	wsRoot, err := FindWorkspace(s.Root)
+	if err != nil {
+		return "", "", err
+	}
+	w, err := OpenWorkspace(wsRoot)
+	if err != nil {
+		return "", "", err
+	}
+	m := w.Find(wsRoot, member)
+	if m == nil {
+		return "", "", fmt.Errorf("no member %q in workspace %s", member, w.Name)
+	}
+	return w.Root(wsRoot, m), id, nil
+}

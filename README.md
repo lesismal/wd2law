@@ -145,6 +145,8 @@ wd2law team merge                           # no-ff, dependency order; conflict 
 wd2law done "export shipped"                # closes the team: members stopped, records imported, worktrees removed
 ```
 
+A task that waits on another repo (`--deps api:M1-T03`) is not handed to a member until that repo finishes it, then turns ready by itself; `team status` and `loop status` name the one command that works the other repo (`wd2law -C ../api start M1-T03`). A team started with a milestone also takes in tasks added to it later, so a growing plan needs no `team add`.
+
 Members run `wd2law team join TM1 dev1` (or just `wd2law start` when wd2law launched them), commit on their task branch and finish their stage with `wd2law done`: the task moves on to the next role's member, and finally to the lead's merge queue. Reviewers and testers pass with `wd2law done` or send back with `wd2law team review <task> --changes "..."`. Members message each other directly (`wd2law team msg rev1 "..."`, copied to the lead) or the lead. Only the lead writes the plans: members' progress reaches its records whenever wd2law runs there. Details: [team reference](content/skills/wd2law/references/team.md).
 
 ### Loop: long-running teams and a requirement queue

@@ -188,6 +188,8 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 - 单写者：只有主管的工作目录写 `plans/`、`teams/`、`project.yaml`、`README.md` 和 `handoff.md`。成员的工作目录拒绝这些写入，它的 session、事件和用量写在被 git 忽略的 `local/` 中。成员的活动在主管的工作目录运行 wd2law 时记入记录；成员自己的记录在它被停止或团队结束时导入。
 - 启动：`team add` 用 `conventions.team_launch_<agent>` 或 `team_launch`（占位符 `{brief}`、`{dir}`、`{team}`、`{member}`、`{agent}`、`{model}`；claude-code 和 codex 有内置默认值，不带任何跳过权限确认的参数）在 worktree 中后台启动成员的 agent，并设置 `WD2LAW_TEAM`、`WD2LAW_MEMBER`，同时最多 `conventions.team_max_parallel`（默认 3）个。有工作或消息到达而成员的 agent 没有运行时，会再次启动它。`wd2law spawn`（launch 为 `host`）把启动交给主管自己的 agent。
 - 消息发给某个成员、`lead` 或 `@all`；`conventions.team_cc`（默认 true）时成员之间的消息抄送主管。
+- 跨仓库依赖：任务可以等待工作区里另一个仓库的任务（`task add M0 "..." --deps api:M1-T03`）。团队每次判断就绪都实时读取那个仓库，对方没完成时任务不会派给成员，完成后自动就绪，不需要重新加入。`team status` 和 `loop status` 列出这类等待，并给出一条可执行命令（`wd2law -C ../api start M1-T03`）；loop 在下一次 tick 自动补员并开始轮次。
+- 按里程碑确定范围：用里程碑开始的团队，在下一次 `team status`（主管）或 loop tick 时纳入之后添加到该里程碑的任务，因此团队运行期间新加任务不需要 `team add`。
 - 成员工作目录中的 `done` 结束本阶段：工作区干净、分支上没有 `.wd2law/` 改动、有新提交（第一阶段）、验收标准已确认（第一阶段）、验证通过；然后任务交给下一阶段的成员或进入 `merge`。`team merge` 按依赖顺序用 `--no-ff` 合并并验证；冲突时中止合并，验证失败时把集成分支回退到这次合并之前（`git reset --keep`），两种情况都把任务连同原因退回第一阶段。合并成功的任务标记为 done，并记录它的提交和合并提交。
 
 ## Loop
