@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -14,9 +16,9 @@ import (
 )
 
 func init() {
-	reg("install", "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run] [--hooks] [--git-hooks]   (default: agents found on this machine)", cmdInstall)
+	reg("install", "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run] [--verbose] [--hooks] [--git-hooks]   (default: agents found on this machine)", cmdInstall)
 	reg("uninstall", "[--agent a,b] [--project] [--git-hooks]   remove only files and hooks wd2law installed", cmdUninstall)
-	reg("doctor", "[--fix] [--strict] [--json]   check data, rules blocks, installs and record quality (L01–L08)", cmdDoctor)
+	reg("doctor", "[--fix] [--strict] [--verbose] [--json]   check data, rules blocks, installs and record quality (L01–L08)", cmdDoctor)
 }
 
 func agentsArg(e *Env) ([]install.Adapter, error) {
@@ -79,10 +81,15 @@ func cmdInstall(e *Env) error {
 				e.printf("%s: %v\n", a.Name, err)
 				continue
 			}
-			e.printf("%s: %d files\n", a.Name, len(files))
-			for _, f := range files {
-				e.printf("  %s\n", f.Path)
+			if e.Args.Bool("verbose") {
+				e.printf("%s: %d files\n", a.Name, len(files))
+				for _, f := range files {
+					e.printf("  %s\n", f.Path)
+				}
+				continue
 			}
+			newN, changed, same := countChanges(files)
+			e.printf("%s: %d files (%d new, %d changed, %d unchanged)\n", a.Name, len(files), newN, changed, same)
 			continue
 		}
 		res, err := install.Install(a, root, e.Args.Bool("force"))
@@ -199,9 +206,21 @@ func cmdDoctor(e *Env) error {
 	if _, err := exec.LookPath("wd2law"); err != nil {
 		e.printf("· wd2law is not on PATH: agents cannot run it until it is\n")
 	}
-	installProblems := install.Check()
-	for _, p := range installProblems {
-		report("%s", p)
+	installProblems := install.Problems()
+	if e.Args.Bool("verbose") {
+		for _, p := range installProblems {
+			report("%s", p)
+		}
+	} else {
+		// group by install: an agent install drifts as a whole, and one line
+		// per file is a lot of tokens to say "run wd2law install"; the JSON
+		// list below still has every file
+		for _, line := range groupProblems(installProblems) {
+			e.printf("✗ %s\n", line)
+		}
+		for _, p := range installProblems {
+			problems = append(problems, p.String())
+		}
 	}
 	if fix && len(installProblems) > 0 {
 		for _, k := range install.Installed() {
@@ -321,4 +340,46 @@ func doctorDone(e *Env, n, warnings int) error {
 		return fmt.Errorf("%d lint warning(s) (--strict)", warnings)
 	}
 	return fmt.Errorf("%d problem(s)%s", n, map[bool]string{true: "", false: "; `wd2law doctor --fix` repairs installs and rules blocks"}[e.Args.Bool("fix")])
+}
+
+// groupProblems turns one line per file into one line per agent install:
+// "claude@global: 34 outdated, 3 missing".
+func groupProblems(ps []install.Problem) []string {
+	order := []string{}
+	by := map[string]map[string]int{}
+	for _, p := range ps {
+		if by[p.Install] == nil {
+			by[p.Install] = map[string]int{}
+			order = append(order, p.Install)
+		}
+		by[p.Install][p.Kind]++
+	}
+	var out []string
+	for _, k := range order {
+		var parts []string
+		for _, kind := range []string{"outdated", "missing"} {
+			if n := by[k][kind]; n > 0 {
+				parts = append(parts, fmt.Sprintf("%d %s", n, kind))
+			}
+		}
+		out = append(out, fmt.Sprintf("%s: %s (`wd2law install`; `--verbose` lists the files)", k, strings.Join(parts, ", ")))
+	}
+	return out
+}
+
+// countChanges says how many of the planned files are new, changed or already
+// right, so --dry-run can print one line per agent instead of every path.
+func countChanges(files []install.File) (newN, changed, same int) {
+	for _, f := range files {
+		old, err := os.ReadFile(f.Path)
+		switch {
+		case err != nil:
+			newN++
+		case !bytes.Equal(old, f.Data):
+			changed++
+		default:
+			same++
+		}
+	}
+	return
 }

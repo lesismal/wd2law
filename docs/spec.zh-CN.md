@@ -97,6 +97,7 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 - `session start` 认领任务：写入任务文件和 `<git common dir>/wd2law/claims.json`，同一仓库的多个 worktree 在提交 `.wd2law/` 之前也能互相看到。其他工作目录的 session 持有有效认领时，`session start` 会失败，加 `--steal` 才能接手。认领在以下情况结束：session 关闭；任务 done 或 dropped；session 超过 `claim_ttl` 没有活动。各 worktree 在锁（`<git common dir>/wd2law/shared.lock`）内检查和写入认领，两个同时开始的 session 不会认领同一个任务；进程意外退出留下的锁 10 秒后失效。
 - 提交：`checkpoint`、`close` 把本 session 自己的提交关联到 session 及其任务。范围是 `start_commit..HEAD`，作者为 `git config user.email`，不含 merge 和只改 `.wd2law/` 的提交。同时满足以下条件的提交算作"不属于任何任务"：不在这些记录里；没有 `Wd2law-Task` trailer；不在任何 session 时间窗内（时间窗延续到 session 关闭后 1 小时）。`wd2law task adopt` 为这些提交补建已完成任务。
 - `wd2law doctor` 记录检查：L01 标题、L02 日期、L03 无证据完成、L04 缺验收标准、L05 决策缺节、L06 未归属提交、L07 长期无进展、L08 无法解析的跨仓库依赖。规则 ID 固定不变，新规则使用新 ID。
+- `wd2law doctor` 也检查 wd2law 写入的 agent 安装，`wd2law install --dry-run` 预览它们。两处都**按安装汇总**（`claude@global: 12 outdated, 1 missing`、`claude: 37 files (0 new, 2 changed, 35 unchanged)`），而不是每个文件一行：安装漂移时只花几行而不是几百行。`--verbose` 打印每个文件；`doctor --json` 的 `problems` 仍逐条保留。
 
 ## 历史（中途接入）
 

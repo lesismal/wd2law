@@ -368,8 +368,27 @@ func Uninstall(a Adapter, root string) (int, error) {
 	return n, m.save()
 }
 
-// Check reports installed files that are missing or outdated.
+// Problem is one installed file that is missing or outdated.
+type Problem struct {
+	Install string // manifest key: "claude@global" or "claude@/path"
+	Kind    string // missing | outdated
+	Path    string
+}
+
+// String renders a problem the way `wd2law doctor` prints and reports it.
+func (p Problem) String() string { return fmt.Sprintf("%s: %s %s", p.Install, p.Kind, p.Path) }
+
+// Check reports installed files that are missing or outdated, one line each.
 func Check() (problems []string) {
+	for _, p := range Problems() {
+		problems = append(problems, p.String())
+	}
+	return problems
+}
+
+// Problems reports installed files that are missing or outdated, structured,
+// so a caller can group them instead of printing every file.
+func Problems() (problems []Problem) {
 	m := LoadManifest()
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -392,10 +411,11 @@ func Check() (problems []string) {
 		}
 		for _, f := range files {
 			old, err := os.ReadFile(f.Path)
-			if err != nil {
-				problems = append(problems, fmt.Sprintf("%s: missing %s", key, f.Path))
-			} else if !bytes.Equal(old, f.Data) {
-				problems = append(problems, fmt.Sprintf("%s: outdated %s", key, f.Path))
+			switch {
+			case err != nil:
+				problems = append(problems, Problem{Install: key, Kind: "missing", Path: f.Path})
+			case !bytes.Equal(old, f.Data):
+				problems = append(problems, Problem{Install: key, Kind: "outdated", Path: f.Path})
 			}
 		}
 	}
