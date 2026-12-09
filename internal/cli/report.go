@@ -36,6 +36,9 @@ func cmdReport(e *Env) error {
 	if a.Bool("all") {
 		return reportAll(e)
 	}
+	if root, w, err := e.workspaceScope(); err == nil {
+		return wsReport(e, root, w)
+	}
 	s, err := e.open()
 	if err != nil {
 		return err

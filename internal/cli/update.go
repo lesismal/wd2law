@@ -705,6 +705,12 @@ func writes(e *Env) bool {
 	switch e.cmd {
 	case "context", "status", "log", "projects", "doctor", "update", "rules", "install", "uninstall":
 		return false
+	case "workspace":
+		switch e.pos(0) {
+		case "list", "ls", "show":
+			return false
+		}
+		return true
 	case "hook":
 		return e.pos(0) != "session-start"
 	}

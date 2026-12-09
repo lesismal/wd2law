@@ -7,9 +7,10 @@
 | 范围 | 位置 | 内容 |
 |---|---|---|
 | 全局 | `~/.wd2law/`（`$WD2LAW_HOME`） | `projects.json`：本机项目注册表（`wd2law projects`；项目首次使用时自动注册）、`installed.json` 安装清单、供没有原生 skill 的 agent 使用的 `skills/`、`reports/` 多项目汇总幻灯片 |
+| 工作区 | `<workspace>/.wd2law/` | 可选：`workspace.yaml` 列出成员仓库；`status`、`context`、`report` 把它们当作一个来看 |
 | 项目 | `<repo>/.wd2law/` | 下文所述全部内容 |
 
-从当前目录逐级向上查找，最近的 `.wd2law/project.yaml` 所在即为项目。
+从当前目录逐级向上查找，最近的 `.wd2law/project.yaml` 所在即为项目。工作区同样逐级向上找 `.wd2law/workspace.yaml`，且只有在没有任何项目包含该目录时才生效：项目优先。
 
 ## 布局
 
@@ -49,6 +50,28 @@
 - 其他位于用户主目录下的路径改为 `~/…`。这包括当前用户的主目录，也包括任何机器上 `/Users/<name>`、`/home/<name>`、`C:\Users\<name>` 形式的路径。
 
 记录、备注、交接、事件和 token 用量都遵循这条规则。`local/` 是本工作目录自己的状态，保留绝对路径。
+
+## 工作区
+
+项目之上可选的一层：一个目录里的多个仓库当作一个来查看与推进。
+
+```
+<workspace>/.wd2law/
+  workspace.yaml               成员仓库（wd2law workspace）
+  reports/                     生成的汇总幻灯片       （git-ignored）
+```
+
+`workspace.yaml`（schema v1）含 `name`、`language`、`created_at`、`created_by` 和 `members[]`；每个成员有 `name`（缺省取成员的项目名）和相对工作区根的 `path`（位于主目录下时写作 `~/…`），布局相同的各份检出因此共用同一个文件。同时有 `workspace.yaml` 和 `project.yaml` 的目录按项目处理。成员不在本地时标记为缺失，而不是让命令失败。
+
+用 `wd2law workspace init|add|remove|list|show` 管理。`add` 要求目录是 wd2law 项目，并顺带把它登记进本机注册表，`projects`、`load`、`report --all` 因此也能看到它。在工作区根目录下：
+
+- `status` 和 `wd2law workspace list` 每个成员一行，并给出合计；
+- `wd2law workspace show` 再加上每个成员的里程碑和进行中的工作；
+- `context` 给出每个成员接下来要做什么；
+- `report` 把汇总幻灯片写到 `.wd2law/reports/<日期>/portfolio.html`；
+- `start <成员>[:<任务>]` 在该成员仓库里执行原来的 start，因此可以从一处推进整个工作区。
+
+跨仓库任务引用（`repo:M1-T03`）属于任务本身，不写进 `workspace.yaml`。
 
 ## 记录
 

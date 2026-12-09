@@ -20,6 +20,8 @@ func setup(t *testing.T) (*store.Store, Env) {
 		root = r
 	}
 	t.Setenv("WD2LAW_NOW", "2026-12-05T12:00:00+08:00")
+	// a test run inside DeepSeek Harness itself must not read that session's logs
+	t.Setenv("DSH_HOME", "")
 	p := &store.Project{SchemaVersion: 1, Name: "x", Type: "cli", Language: "en", CreatedAt: "2026-12-01T00:00:00+08:00",
 		Members: []store.Member{{ID: "alice", Name: "Alice", Kind: "human"}},
 		Modules: map[string][]string{"api": {"server/**"}}}

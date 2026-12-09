@@ -12,4 +12,6 @@
 .wd2law/local/, reports/          not committed
 ```
 
+A workspace, one level above projects, is a directory with `.wd2law/workspace.yaml` (name, language, members[] of name + path relative to the workspace root) and a git-ignored `reports/`. It has no plans of its own: each member is a full project with its own `.wd2law/`.
+
 Every record carries: id, title, status, owner, assignees, reviewer, planned_start, due, started_at, finished_at, estimate, actual, refs, created_at/by, updated_at/by. Times are RFC 3339 with offset. Members are humans (`alice`) or agents (`agent:claude-code`).

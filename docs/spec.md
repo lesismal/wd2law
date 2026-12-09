@@ -7,9 +7,10 @@
 | scope | location | content |
 |---|---|---|
 | global | `~/.wd2law/` (`$WD2LAW_HOME`) | `projects.json` registry of this machine's projects (`wd2law projects`; a project registers itself on first use), `installed.json` install manifest, `skills/` for agents without native skills, `reports/` portfolio decks |
+| workspace | `<workspace>/.wd2law/` | optional: `workspace.yaml` lists member repos; `status`, `context` and `report` view them as one |
 | project | `<repo>/.wd2law/` | everything below |
 
-The project is found by walking up from the current directory to the nearest `.wd2law/project.yaml`.
+The project is found by walking up from the current directory to the nearest `.wd2law/project.yaml`. A workspace is found the same way by `.wd2law/workspace.yaml`, and only when no project contains the directory: a project always wins.
 
 ## Layout
 
@@ -49,6 +50,28 @@ Shared files are committed and read by every collaborator, so they never store o
 - other paths under a home directory become `~/…`. This covers the current user's home and the `/Users/<name>`, `/home/<name>` and `C:\Users\<name>` forms from any machine.
 
 This applies to records, notes, handoffs, events and usage. `local/` keeps absolute paths because it is this checkout's own state.
+
+## Workspace
+
+An optional layer above projects: one directory whose repos are viewed and driven as one.
+
+```
+<workspace>/.wd2law/
+  workspace.yaml               the members (wd2law workspace)
+  reports/                     generated decks        (git-ignored)
+```
+
+`workspace.yaml` (schema v1) holds `name`, `language`, `created_at`, `created_by` and `members[]`; each member has a `name`, which defaults to the member's project name, and a `path` relative to the workspace root (`~/…` for a member under the home directory), so every checkout that keeps the layout shares the file unchanged. A directory that has both `workspace.yaml` and `project.yaml` is a project. A member that is not there is reported as missing rather than failing the command.
+
+`wd2law workspace init|add|remove|list|show` manages it. `add` requires the directory to be a wd2law project and registers it in this machine's registry as well, so `projects`, `load` and `report --all` see it too. In a workspace root:
+
+- `status` and `wd2law workspace list` print a line per member and the combined totals;
+- `wd2law workspace show` adds each member's milestones and the work in flight;
+- `context` prints what each member would do next;
+- `report` writes a portfolio deck to `.wd2law/reports/<date>/portfolio.html`;
+- `start <member>[:<task>]` runs the usual start inside that member's repo, so a workspace is driven from one place.
+
+Cross-repo task references (`repo:M1-T03`) are part of a task, not of `workspace.yaml`.
 
 ## Records
 

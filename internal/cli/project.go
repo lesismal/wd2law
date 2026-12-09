@@ -337,6 +337,9 @@ func cmdStatus(e *Env) error {
 	if e.Args.Bool("all") {
 		return statusAll(e)
 	}
+	if root, w, err := e.workspaceScope(); err == nil {
+		return wsPrint(e, root, w, false)
+	}
 	s, err := e.open()
 	if err != nil {
 		return err
@@ -360,6 +363,12 @@ func printStatus(e *Env, d *report.Data) {
 	t := d.Totals
 	e.printf("%s · %d/%d %s (%.0f%%) · %s %d · %s %d · %s %d · %s %d\n", d.Project, t.Done, t.Tasks-t.Dropped, l["done"],
 		t.Percent, l["doing"], t.Doing+t.Review, l["todo"], t.Todo, l["blocked"], t.Blocked, l["overdue"], t.Overdue)
+	printProjectBoard(e, d)
+}
+
+// printProjectBoard prints a project's milestones, the work in flight and its sessions.
+func printProjectBoard(e *Env, d *report.Data) {
+	l := report.L(d.Language)
 	for _, m := range d.Milestones {
 		extra := ""
 		if m.Due != "" {
@@ -423,6 +432,9 @@ func statusAll(e *Env) error {
 
 // cmdContext prints the smallest useful context for an agent to start/resume.
 func cmdContext(e *Env) error {
+	if root, w, err := e.workspaceScope(); err == nil {
+		return wsContext(e, root, w)
+	}
 	s, err := e.open()
 	if err != nil {
 		return err

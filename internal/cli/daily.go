@@ -39,6 +39,9 @@ func splitText(pos []string) (ids []string, text string) {
 }
 
 func cmdStart(e *Env) error {
+	if err := wsEnter(e); err != nil {
+		return err
+	}
 	if done, err := teamStart(e); done {
 		return err
 	}

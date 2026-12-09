@@ -9,6 +9,7 @@
 - **规则真正生效。** `wd2law done` 会先执行项目的 build 和测试，并确认已满足哪些验收标准，然后才标记完成。`wd2law doctor` 会指出格式正确但内容不合理的记录，例如标题写成状态词、没有 session 就完成的任务。可选的 Claude Code hooks 会在每次开始会话时带入上下文，并在 session 之外有改动时提醒。
 - **任务与代码关联。** session 记录期间的提交。session 之外的提交会在 `wd2law context` 中提示，可用 `wd2law task adopt` 补录。并行的 agent 会认领任务，认领在 git worktree 之间可见，两个 agent 不会领到同一个任务。任务和里程碑可以设置 token 预算。
 - **Token 统计。** `wd2law tokens` 读取本机上 Claude Code、Codex、DeepSeek Harness 和 Hermes 的日志（只读数量，从不读内容）。它按人、agent、模型、代码模块、里程碑、任务和天拆分用量，并可估算成本。
+- **多仓库当一个用。** 工作区（`wd2law workspace`）列出成员仓库，`status`、`context`、`report` 把它们当作一个来看，在工作区根目录用 `wd2law start <成员>` 就能进入其中一个开始工作。
 - **节约 token。** 约 5 行工作流规则，2 个按需加载细节的 skill，以及简短的命令提示词。CLI 只输出 agent 需要的内容（`wd2law context`），所有数字和图表都由它自己计算。
 - **可直接用于演示的报告。** `wd2law report` 生成一份 16:9 的 HTML 幻灯片，包含以下页面：
   - KPI
@@ -126,6 +127,7 @@ wd2law report --since 2026-12-01 --open
 wd2law status --all            # 所有已注册的项目
 wd2law projects                # 以表格列出这些项目；add|scan|remove|prune 管理列表
 wd2law load                    # 把它们都加入各 agent 应用：Claude 桌面版的 environment（当前登录的账号）、Codex 应用的 project、DeepSeek Harness 的工作区；只添加；--agent claude,codex,dsh 限定应用，--dry-run 只显示将添加的
+wd2law workspace init --name acme   # 在一个放仓库的目录里：加入成员，然后统一查看与推进
 ```
 
 `wd2law -h`（以及 `wd2law <命令> -h`）在以下情况输出简体中文帮助：`--lang zh`、`WD2LAW_LANG=zh`、在语言为 `zh` 的项目内，或系统 locale 为 `zh_CN`。报告（`wd2law report` 生成的幻灯片、SVG 和 Markdown）始终为中英双语，与 `init` 时的 `--lang` 无关。
@@ -159,9 +161,25 @@ wd2law loop stop; wd2law loop land          # 把 loop/TM1 合入原分支（不
 
 `wd2law loop --once` 只运行一个 tick，供 cron 或 agent 自己的循环调用。
 
+### 工作区：多仓库当一个用
+
+工作区是项目之上可选的一层：一个目录的 `.wd2law/workspace.yaml` 列出成员仓库。每个成员仍然是完整的 wd2law 项目，工作区只是把它们放在一起查看与推进。
+
+```bash
+wd2law workspace init --name acme     # 在放这些仓库的目录里
+wd2law workspace add api web docs     # 每个都是 wd2law 项目
+wd2law status                         # 每个成员一行，外加合计
+wd2law workspace show                 # 再加上每个成员的里程碑和进行中的工作
+wd2law context                        # 每个成员接下来要做什么
+wd2law start web:M2-T01               # 从这里进入 web 开始工作
+wd2law report                         # 覆盖所有成员的汇总幻灯片
+```
+
+在成员仓库里项目总是优先，所以那里的 `wd2law status` 显示该项目自己。`workspace.yaml` 的成员路径相对工作区根，布局相同的检出因此共用同一个文件。跨仓库任务引用（`repo:M1-T03`）是 roadmap 里单独的任务。
+
 批量计划使用 `wd2law plan import plan.md`（格式见 [规划参考](content/skills/wd2law/references/planning.md)）。
 
-中途接入：`wd2law plan draft` 把 git 历史整理成大纲，每个标签一个里程碑，每个 PR 一个任务，每个任务都带着它的提交。agent 参照 ROADMAP、TODO、CHANGELOG 等文档修改大纲，补上计划中的工作。之后用 `plan import` 导入：已完成的任务和里程碑按提交和标签记录时间，并记在提交作者名下，所以燃尽图、甘特图和贡献统计反映的是真实的历史。重复运行只会添加新的内容。有多个仓库时逐个接入，再用 `wd2law report --all` 汇总查看。数据格式见 [docs/spec.zh-CN.md](docs/spec.zh-CN.md)。
+中途接入：`wd2law plan draft` 把 git 历史整理成大纲，每个标签一个里程碑，每个 PR 一个任务，每个任务都带着它的提交。agent 参照 ROADMAP、TODO、CHANGELOG 等文档修改大纲，补上计划中的工作。之后用 `plan import` 导入：已完成的任务和里程碑按提交和标签记录时间，并记在提交作者名下，所以燃尽图、甘特图和贡献统计反映的是真实的历史。重复运行只会添加新的内容。有多个仓库时逐个接入，再用 `wd2law report --all` 或工作区（`wd2law workspace`）汇总查看。数据格式见 [docs/spec.zh-CN.md](docs/spec.zh-CN.md)。
 
 ## 开发
 

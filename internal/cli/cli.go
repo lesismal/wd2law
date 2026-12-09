@@ -148,7 +148,7 @@ type command struct {
 var commands []command
 
 // order is the help listing order (lifecycle order).
-var order = []string{"start", "note", "continue", "team", "spawn", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "update", "doctor", "security", "projects", "load", "hook"}
+var order = []string{"start", "note", "continue", "team", "spawn", "init", "context", "status", "ms", "task", "plan", "session", "done", "save", "decide", "log", "tokens", "report", "rules", "clean", "install", "uninstall", "update", "doctor", "security", "projects", "workspace", "load", "hook"}
 
 func reg(name, usage string, run func(e *Env) error) {
 	commands = append(commands, command{name, usage, run})
@@ -182,8 +182,10 @@ func Main(argv []string, out, errw io.Writer) int {
 			dir, _ = os.Getwd()
 		}
 		if _, err := store.Find(dir); err != nil {
-			printUsage(out, helpZh(args), false)
-			return 0
+			if _, werr := store.FindWorkspace(dir); werr != nil {
+				printUsage(out, helpZh(args), false)
+				return 0
+			}
 		}
 		argv = append([]string{"context"}, argv...)
 	}
@@ -230,6 +232,13 @@ func badUsage(format string, a ...any) error { return usageErr{fmt.Sprintf(forma
 func (e *Env) open() (*store.Store, error) {
 	root, err := store.Find(e.Dir)
 	if err != nil {
+		if ws, werr := store.FindWorkspace(e.Dir); werr == nil {
+			name := ws
+			if w, err := store.OpenWorkspace(ws); err == nil && w.Name != "" {
+				name = w.Name
+			}
+			return nil, fmt.Errorf("%s is a workspace, not a project: run this in a member repo, or `wd2law start <member>`", name)
+		}
 		return nil, err
 	}
 	who := store.DetectIdentity(root, e.Args.Str("agent"))

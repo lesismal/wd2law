@@ -9,6 +9,7 @@
 - **Rules that hold.** `wd2law done` runs the project's build and tests and asks which acceptance criteria are met before it marks a task done. `wd2law doctor` flags records that parse but make no sense, such as a status word as a title or a task done with no session. Optional Claude Code hooks bring the context into each new session and catch work done outside a session.
 - **Work and code stay linked.** Sessions record the commits made in them. Commits made outside any session show up in `wd2law context`, and `wd2law task adopt` records them. Parallel agents claim tasks, and a claim is visible across git worktrees, so two agents do not pick the same task. Tasks and milestones can carry token budgets.
 - **Token accounting.** `wd2law tokens` reads Claude Code, Codex, DeepSeek Harness and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
+- **Several repos as one.** A workspace (`wd2law workspace`) lists member repos, so `status`, `context` and `report` view them together and `wd2law start <member>` starts work in one of them from the workspace root.
 - **Cheap on tokens.** About 5 lines of workflow rules, 2 skills that load details only when needed, and short command prompts. The CLI prints only what the agent needs (`wd2law context`), and it computes all numbers and charts itself.
 - **Slide-ready reports.** `wd2law report` writes a 16:9 HTML deck with these slides:
   - KPIs
@@ -126,6 +127,7 @@ wd2law report --since 2026-12-01 --open
 wd2law status --all            # every registered project
 wd2law projects                # the same projects as a table; add|scan|remove|prune manage the list
 wd2law load                    # put them all into the agent apps: Claude desktop environments (the signed-in account), Codex app projects, DeepSeek Harness workspaces; only adds; --agent claude,codex,dsh narrows, --dry-run shows what it would add
+wd2law workspace init --name acme   # a directory of repos: add them, then view and drive them as one
 ```
 
 `wd2law -h` (and `wd2law <command> -h`) prints help in Simplified Chinese with `--lang zh`, `WD2LAW_LANG=zh`, inside a `zh` project, or under a `zh_CN` locale. Reports (`wd2law report`, the deck, SVG and Markdown) are always in both Chinese and English, whatever `--lang` the project was initialized with.
@@ -159,9 +161,25 @@ wd2law loop stop; wd2law loop land          # merge loop/TM1 into the base branc
 
 `wd2law loop --once` runs a single tick, for cron or an agent's own loop.
 
+### Workspaces: several repos as one
+
+A workspace is an optional layer above projects: a directory whose `.wd2law/workspace.yaml` lists the member repos. Every member stays a full wd2law project; the workspace views and drives them together.
+
+```bash
+wd2law workspace init --name acme     # in the directory that holds the repos
+wd2law workspace add api web docs     # each one a wd2law project
+wd2law status                         # a line per member and the combined totals
+wd2law workspace show                 # plus each member's milestones and work in flight
+wd2law context                        # what each member would do next
+wd2law start web:M2-T01               # start inside web, from here
+wd2law report                         # portfolio deck over the members
+```
+
+Inside a member repo the project always wins, so `wd2law status` there shows that project. `workspace.yaml` keeps member paths relative to the workspace root, so a checkout that keeps the layout shares it unchanged. Cross-repo task references (`repo:M1-T03`) are their own roadmap task.
+
 Bulk plans use `wd2law plan import plan.md` (format: [planning reference](content/skills/wd2law/references/planning.md)).
 
-Joining a project midway: `wd2law plan draft` turns the git history into an outline. It has one milestone per tag and one task per PR, and every task carries its commits. The agent edits it with the roadmap, TODO and changelog files and adds the planned work. `plan import` then dates every finished task and milestone by its commits and tags and credits it to the commits' authors, so the burndown, Gantt and contributions show the real history. Re-running adds only what is new. With several repositories, onboard each one and view them together with `wd2law report --all`. The data format is described in [docs/spec.md](docs/spec.md).
+Joining a project midway: `wd2law plan draft` turns the git history into an outline. It has one milestone per tag and one task per PR, and every task carries its commits. The agent edits it with the roadmap, TODO and changelog files and adds the planned work. `plan import` then dates every finished task and milestone by its commits and tags and credits it to the commits' authors, so the burndown, Gantt and contributions show the real history. Re-running adds only what is new. With several repositories, onboard each one and view them together with `wd2law report --all` or as a workspace (`wd2law workspace`). The data format is described in [docs/spec.md](docs/spec.md).
 
 ## Develop
 
