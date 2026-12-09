@@ -188,7 +188,8 @@ agent 取自 `--agent`、`$WD2LAW_AGENT`、`$AI_AGENT` 或各 agent 特有的环
 - 团队运行期间任务带 `stage`；session 带 `team`、`role`、`member`；token 用量记录带 `team`、`role`（`wd2law tokens --by team,role`）。
 - 实时状态：`<git common dir>/wd2law/teams/TM<n>/` —— `team.json`（成员；任务及其阶段、各阶段负责人、分支、提交、备注；活动日志）、`mail.jsonl`、`briefs/<成员>.md`、`logs/<成员>.log`。仓库的所有 worktree 都能立即看到，修改都在 `shared.lock` 内进行。团队只存在于一台机器上。
 - 单写者：只有主管的工作目录写 `plans/`、`teams/`、`project.yaml`、`README.md` 和 `handoff.md`。成员的工作目录拒绝这些写入，它的 session、事件和用量写在被 git 忽略的 `local/` 中。成员的活动在主管的工作目录运行 wd2law 时记入记录；成员自己的记录在它被停止或团队结束时导入。
-- 启动：`team add` 用 `conventions.team_launch_<agent>` 或 `team_launch`（占位符 `{brief}`、`{dir}`、`{team}`、`{member}`、`{agent}`、`{model}`；claude-code 和 codex 有内置默认值，不带任何跳过权限确认的参数）在 worktree 中后台启动成员的 agent，并设置 `WD2LAW_TEAM`、`WD2LAW_MEMBER`，同时最多 `conventions.team_max_parallel`（默认 3）个。有工作或消息到达而成员的 agent 没有运行时，会再次启动它。`wd2law spawn`（launch 为 `host`）把启动交给主管自己的 agent。
+- 组建：`team staff [--roles 角色:n]` 按就绪任务为每个「有工作且成员不足」的流水线阶段建成员（launch 为 `host`），每个就绪任务一个成员——worktree、分支、分派和简报齐全。`team --roles`（或 conventions 默认）设定各阶段人数，`conventions.team_max_parallel`（默认 3）限制等待启动的成员数，再跑一次只补缺的。它不启动任何 agent。
+- 启动：`team add` 用 `conventions.team_launch_<agent>` 或 `team_launch`（占位符 `{brief}`、`{dir}`、`{team}`、`{member}`、`{agent}`、`{model}`；claude-code 和 codex 有内置默认值，不带任何跳过权限确认的参数）在 worktree 中后台启动成员的 agent，并设置 `WD2LAW_TEAM`、`WD2LAW_MEMBER`，同时最多 `conventions.team_max_parallel`（默认 3）个。有工作或消息到达而成员的 agent 没有运行时，会再次启动它。`wd2law spawn`（launch 为 `host`）把启动交给主管自己的 agent；这样启动的成员继承主管的 preset 和全部工具，只是不能再开子 agent。
 - 消息发给某个成员、`lead` 或 `@all`；`conventions.team_cc`（默认 true）时成员之间的消息抄送主管。
 - 跨仓库依赖：任务可以等待工作区里另一个仓库的任务（`task add M0 "..." --deps api:M1-T03`）。团队每次判断就绪都实时读取那个仓库，对方没完成时任务不会派给成员，完成后自动就绪，不需要重新加入。`team status` 和 `loop status` 列出这类等待，并给出一条可执行命令（`wd2law -C ../api start M1-T03`）；loop 在下一次 tick 自动补员并开始轮次。
 - 按里程碑确定范围：用里程碑开始的团队，在下一次 `team status`（主管）或 loop tick 时纳入之后添加到该里程碑的任务，因此团队运行期间新加任务不需要 `team add`。

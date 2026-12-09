@@ -104,7 +104,7 @@ func TestTeamPipeline(t *testing.T) {
 	wt := filepath.Join(filepath.Dir(h.root), "wt")
 
 	out := h.run("2026-12-08T10:00", "team", "M0", "export everything", "--pipeline", "impl,review")
-	for _, want := range []string{"team TM1", "impl→review", "M0-T01", "M0-T03", "waits on M0-T01", "wd2law team add impl"} {
+	for _, want := range []string{"team TM1", "impl→review", "M0-T01", "M0-T03", "waits on M0-T01", "wd2law team staff"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("team start missing %q:\n%s", want, out)
 		}
@@ -421,5 +421,74 @@ func TestTeamMemberEnvAndHooks(t *testing.T) {
 	}
 	if out := h.run("2026-12-08T10:07", "doctor"); strings.Contains(out, "✗ team") {
 		t.Fatalf("doctor: %s", out)
+	}
+}
+
+// team staff builds the members the ready tasks need and gives the lead one
+// brief each; starting them stays with the lead's own agent.
+func TestTeamStaff(t *testing.T) {
+	h, marker, _ := newTeamRepo(t, "verify=false")
+	out := h.run("2026-12-08T10:00", "team", "M0", "export everything")
+	if !strings.Contains(out, "wd2law team staff") {
+		t.Fatalf("team start should point at staff:\n%s", out)
+	}
+	if out := h.run("2026-12-08T10:01", "team", "status"); strings.Contains(out, "dev1") {
+		t.Fatalf("a member exists before staff:\n%s", out)
+	}
+	if out := h.run("2026-12-08T10:01", "context"); !strings.Contains(out, "wd2law team staff") {
+		t.Fatalf("unstaffed work should point at staff:\n%s", out)
+	}
+
+	out = h.run("2026-12-08T10:02", "team", "staff")
+	for _, want := range []string{"staffed: dev1, dev2", "member dev1 (impl", "member dev2 (impl",
+		"wd2law team join TM1 dev1", "wd2law team join TM1 dev2", "sub-agent"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("staff missing %q:\n%s", want, out)
+		}
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("staff started an agent itself")
+	}
+	lt, err := loadLive(h.store(), "TM1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lt.Members) != 2 || lt.Members[0].Launch != "host" || lt.Members[0].PID != 0 {
+		t.Fatalf("staffed members = %+v", lt.Members)
+	}
+	if o := lt.task("M0-T01").Owners["impl"]; o != "dev1" {
+		t.Fatalf("M0-T01 owned by %q", o)
+	}
+	if o := lt.task("M0-T02").Owners["impl"]; o != "dev2" {
+		t.Fatalf("M0-T02 owned by %q", o)
+	}
+
+	// idempotent: every ready task has a member, so a second staff adds nothing
+	if out := h.run("2026-12-08T10:03", "team", "staff"); !strings.Contains(out, "nothing to staff") {
+		t.Fatalf("second staff:\n%s", out)
+	}
+	if lt, _ = loadLive(h.store(), "TM1"); len(lt.Members) != 2 {
+		t.Fatalf("second staff added members: %d", len(lt.Members))
+	}
+}
+
+// team --roles sets the default member counts; staff --roles overrides it.
+func TestTeamStaffRoles(t *testing.T) {
+	h, _, _ := newTeamRepo(t, "verify=false")
+	h.run("2026-12-08T10:00", "team", "M0", "export everything", "--roles", "impl:1")
+	if out := h.run("2026-12-08T10:01", "team", "staff"); !strings.Contains(out, "staffed: dev1") || strings.Contains(out, "dev2") {
+		t.Fatalf("roles impl:1:\n%s", out)
+	}
+	if out := h.run("2026-12-08T10:02", "team", "staff", "--roles", "impl:2"); !strings.Contains(out, "staffed: dev2") {
+		t.Fatalf("roles impl:2:\n%s", out)
+	}
+}
+
+// team_max_parallel caps the members waiting to start.
+func TestTeamStaffParallel(t *testing.T) {
+	h, _, _ := newTeamRepo(t, "verify=false", "team_max_parallel=1")
+	h.run("2026-12-08T10:00", "team", "M0", "export everything")
+	if out := h.run("2026-12-08T10:01", "team", "staff"); !strings.Contains(out, "team_max_parallel") || !strings.Contains(out, "staffed: dev1") {
+		t.Fatalf("cap:\n%s", out)
 	}
 }

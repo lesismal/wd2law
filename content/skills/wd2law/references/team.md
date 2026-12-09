@@ -4,7 +4,9 @@
 
 ## Lead
 - Plan: tasks need acceptance criteria and real `deps`; split first, then `wd2law team M<n>`.
-- Add members: `wd2law team add <role> [--task ids] [--agent claude|codex|…] [--model M]`. wd2law starts each member's agent in the background (`conventions.team_launch_<agent>` / `team_launch`, built-in for claude and codex; at most `team_max_parallel`, default 3). `wd2law spawn <role|member>` instead prints a brief for your own agent to start (sub-agent or new session in the member's worktree).
+- Staff from the tasks: `wd2law team staff` builds the members the ready tasks need — worktree, branch, assignment, brief — one per ready task, for every pipeline stage with work and no member; `team --roles impl:2,review` (or `team staff --roles …`) sets how many each stage keeps, `team_max_parallel` (default 3) caps the members waiting to start, and a second run adds only what is missing. It starts no agent.
+- Start them yourself: for each brief `team staff` prints, open a sub-agent or new session in the member's worktree and give it the brief verbatim. DeepSeek Harness: `subagent` with `cwd` = the worktree and `name` = the member id; Claude Code: a subagent or new session there; another agent: a new terminal there. Give it the full agent — same preset, same tools, whole brief — so it edits, tests and commits on its branch. A sub-agent cannot start sub-agents of its own, so it does its own work. `wd2law spawn <role|member>` does the same for one member by hand, and re-prints its brief.
+- Staff again when work appears: a task that reached review, or a milestone that grew, shows up as a stage with no member; run `team staff` again and start only the new briefs. Members you started are sub-agents of your session: their completion notices wake you, and `send_message` / `wait_agent` reach them by member id. `team add` still works for a member you want wd2law to start in the background (`team_launch`, at most `team_max_parallel`).
 - Watch: `wd2law` / `wd2law team status` show members, task stages and what waits on you. `wd2law team inbox --wait 10m` blocks until something does. Messages between members are copied to you (`conventions.team_cc=false` turns that off).
 - Steer: `wd2law team msg <member|@all> "..."`, `wd2law team assign <task> <member> [--stage S]` (reassigning hands over the previous owner's last note), `wd2law team review <task> --approve|--changes "..."`, `wd2law team stop <member>`, `wd2law team wake <member>`.
 - Merge: `wd2law team merge [--dry-run]` — `git merge --no-ff` in dependency order, then build/test (`conventions.verify`). Conflict or failure: that merge is undone and the task goes back to its implementer with the reason. Merged tasks become done.
@@ -19,6 +21,7 @@
 - `wd2law team msg <member|lead> "..."`, `wd2law team inbox`. No task left: `wd2law team inbox --wait 10m` once, then stop.
 
 ## Roles
+A member is a full agent in its own worktree — the lead's preset and tools — and works one task stage at a time. Roles differ only in what the stage demands:
 - impl: implement with tests until every acceptance criterion holds.
 - review: read `git diff <integration>...HEAD` on the task branch; correctness, tests, readability, scope. Do not rewrite; pass or send back with concrete file:line notes.
 - test: add tests for the criteria and edge cases on the task branch, run them, commit them; pass or send back with the failing case.

@@ -51,3 +51,5 @@ layout: default
 `spawn` 是 `launch=host`：wd2law 只做它能可靠做的部分——建 worktree 和分支、写好简报——然后把**简报打印出来**，由你自己的 agent 用它的 subagent 工具、会话 API 和权限去开子 agent 或新 session，成员再 `team join`。
 
 结果一样：成员在自己的 worktree 里干一个任务阶段。区别只是谁拉起进程。`team add` 在你的 app 里起不来、或你想自己选模型和权限时，就用 `spawn`。
+
+`wd2law team staff` 默认走 `spawn` 这条路：按就绪任务建好 `host` 成员、打印每个成员的简报、不启动 agent，由主管自己的 agent 用完整的 preset 和工具启动它们。`team add` 留给需要 wd2law 在后台启动的成员，`loop` 用的就是它。

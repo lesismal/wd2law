@@ -150,14 +150,16 @@ wd2law workspace init --name acme   # 在一个放仓库的目录里：加入成
 
 ```bash
 wd2law team M3 "导出功能" --pipeline impl,review   # 主管 session + 团队 TM1
-wd2law team add impl --task M3-T01,M3-T02   # 创建 worktree 和分支，在后台启动 agent
-wd2law spawn review                         # 或者：由你自己的 agent 按输出的简报启动它（子 agent / 新 session）
+wd2law team staff                           # 按就绪任务建好 worktree、分支和简报，不启动 agent
+wd2law spawn dev1                           # 由你自己的 agent 按简报启动成员（子 agent / 新 session）
 wd2law team inbox --wait 10m                # 消息，以及等待主管处理的事
 wd2law team merge                           # no-ff，按依赖顺序；冲突或测试失败 → 撤销合并，任务退回
 wd2law done "导出功能完成"                    # 结束团队：停止成员、导入记录、移除 worktree
 ```
 
 等待另一个仓库的任务（`--deps api:M1-T03`）在对方完成前不会派给成员，完成后自动就绪；`team status` 和 `loop status` 会给出在那个仓库里执行的一条命令（`wd2law -C ../api start M1-T03`）。用里程碑开始的团队还会自动纳入之后添加到该里程碑的任务，计划变长不需要 `team add`。
+
+`team staff` 建的成员是 `host` 成员：wd2law 准备好 worktree、分支、分派和简报，由主管自己的 agent 启动，成员因此继承主管的 preset 和全部工具（只是不能再开子 agent），在自己的 worktree 里做完整任务。
 
 成员运行 `wd2law team join TM1 dev1`（由 wd2law 启动的成员直接 `wd2law start` 即可），在任务分支上提交，用 `wd2law done` 结束本阶段：任务交给下一个角色的成员，最后进入主管的合并队列。review 和测试成员用 `wd2law done` 通过，用 `wd2law team review <任务> --changes "..."` 退回。成员之间可以直接发消息（`wd2law team msg rev1 "..."`，默认抄送主管），也可以发给主管。计划只由主管写入：成员的进展在主管那边运行 wd2law 时记入记录。详见[团队参考](content/skills/wd2law/references/team.md)。
 

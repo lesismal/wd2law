@@ -151,14 +151,16 @@ wd2law workspace init --name acme   # a directory of repos: add them, then view 
 
 ```bash
 wd2law team M3 "export feature" --pipeline impl,review   # lead session + team TM1
-wd2law team add impl --task M3-T01,M3-T02   # worktree + branch, agent started in the background
-wd2law spawn review                         # or: your own agent starts it (sub-agent / new session) from the printed brief
+wd2law team staff                           # worktrees, branches and briefs for the ready tasks; no agent started
+wd2law spawn dev1                           # your own agent starts each member (sub-agent / new session) with its brief
 wd2law team inbox --wait 10m                # messages and what waits on the lead
 wd2law team merge                           # no-ff, dependency order; conflict or failed tests → undone, task sent back
 wd2law done "export shipped"                # closes the team: members stopped, records imported, worktrees removed
 ```
 
 A task that waits on another repo (`--deps api:M1-T03`) is not handed to a member until that repo finishes it, then turns ready by itself; `team status` and `loop status` name the one command that works the other repo (`wd2law -C ../api start M1-T03`). A team started with a milestone also takes in tasks added to it later, so a growing plan needs no `team add`.
+
+`team staff` creates `host` members: wd2law prepares the worktree, branch, assignment and brief, and the lead's own agent starts each one, so a member inherits the lead's preset and tools (it cannot start sub-agents itself) and does the whole task in its worktree.
 
 Members run `wd2law team join TM1 dev1` (or just `wd2law start` when wd2law launched them), commit on their task branch and finish their stage with `wd2law done`: the task moves on to the next role's member, and finally to the lead's merge queue. Reviewers and testers pass with `wd2law done` or send back with `wd2law team review <task> --changes "..."`. Members message each other directly (`wd2law team msg rev1 "..."`, copied to the lead) or the lead. Only the lead writes the plans: members' progress reaches its records whenever wd2law runs there. Details: [team reference](content/skills/wd2law/references/team.md).
 

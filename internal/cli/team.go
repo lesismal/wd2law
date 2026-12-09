@@ -13,11 +13,11 @@ import (
 )
 
 func init() {
-	reg("team", `[<M>|<task>...] ["goal"] [--mode team|router] [--pipeline impl,review,test] [--auto] [--branch B] [--roles impl:2,review] | add <role> [--name N] [--task IDs] [--agent A] [--model M] [--host] | assign <task> <member> [--stage S] | status [--json] | msg <member|lead|@all> "text" [--re N] | inbox [--all] [--wait 10m] | next | review <task> --approve | --changes "why" | merge [<task>...] [--dry-run] [--no-verify --reason T] | brief <member> | wake <member> | join <TM> <member> | stop <member> [--keep-worktree] | close ["summary"] [--force]   lead a team of agent sessions: no action starts (or resumes) the lead session; members implement, review and test tasks in their own worktrees; the lead merges`, cmdTeam)
+	reg("team", `[<M>|<task>...] ["goal"] [--mode team|router] [--pipeline impl,review,test] [--auto] [--branch B] [--roles impl:2,review] | staff [--roles impl:2,review] [--agent A] [--model M] | add <role> [--name N] [--task IDs] [--agent A] [--model M] [--host] | assign <task> <member> [--stage S] | status [--json] | msg <member|lead|@all> "text" [--re N] | inbox [--all] [--wait 10m] | next | review <task> --approve | --changes "why" | merge [<task>...] [--dry-run] [--no-verify --reason T] | brief <member> | wake <member> | join <TM> <member> | stop <member> [--keep-worktree] | close ["summary"] [--force]   lead a team of agent sessions: no action starts (or resumes) the lead session; members implement, review and test tasks in their own worktrees; the lead merges`, cmdTeam)
 	reg("spawn", `<member|role> [--task IDs] [--name N] [--agent A] [--model M]   have your own agent start a team member (a sub-agent or new session in the member's worktree) instead of wd2law starting it in the background; prints the brief to give it`, cmdSpawn)
 }
 
-var teamActions = []string{"add", "assign", "status", "msg", "inbox", "next", "review", "merge", "brief", "wake", "join", "stop", "close"}
+var teamActions = []string{"staff", "add", "assign", "status", "msg", "inbox", "next", "review", "merge", "brief", "wake", "join", "stop", "close"}
 
 // built-in roles; any other role must be a pipeline stage or have conventions.team_role_<name>.
 var builtinRoles = []string{"impl", "review", "test"}
@@ -33,6 +33,8 @@ func cmdTeam(e *Env) error {
 		return err
 	}
 	switch act {
+	case "staff":
+		return teamStaff(e, s)
 	case "add":
 		lt, err := needLead(e, s)
 		if err != nil {
@@ -277,6 +279,15 @@ func teamLead(e *Env) error {
 			return badUsage("bad pipeline stage %q", p)
 		}
 	}
+	roles, err := parseRoles(a.Str("roles"))
+	if err != nil {
+		return err
+	}
+	for role := range roles {
+		if !hasString(pipeline, role) {
+			return badUsage("--roles %q is not a pipeline stage (%s)", role, strings.Join(pipeline, "→"))
+		}
+	}
 	branch := currentBranch(s.Root)
 	if branch == "" || branch == "HEAD" {
 		return fmt.Errorf("%s", e.t("check out the integration branch first (HEAD is detached)", "请先检出集成分支（当前 HEAD 处于分离状态）"))
@@ -311,7 +322,7 @@ func teamLead(e *Env) error {
 	x.Title = x.Intent
 	x.Body = "## Log\n" + logLine(s, "start", x.Intent)
 	lt := &liveTeam{ID: id, Goal: goal, Mode: mode, Pipeline: pipeline, Branch: branch, LeadRoot: s.Root, LeadSession: x.ID,
-		Auto: a.Bool("auto"), CC: s.Project.Conventions["team_cc"] != "false", Read: map[string]int{}, store: s}
+		Auto: a.Bool("auto"), Roles: roles, CC: s.Project.Conventions["team_cc"] != "false", Read: map[string]int{}, store: s}
 	for _, sc := range scope {
 		if msID.MatchString(sc) {
 			lt.addScopeMS(sc)
@@ -362,16 +373,8 @@ func teamLead(e *Env) error {
 		e.printf("⚠ %s\n", w)
 	}
 	printTasks(e, lt)
-	roster := suggestRoster(lt, a.Str("roles"))
-	e.printf("%s %s\n", e.t("suggested members:", "建议成员："), strings.Join(roster, ", "))
-	e.printf("%s\n", e.t("next: add members; wd2law starts each one's agent in the background, or your own agent starts it with spawn:",
-		"下一步：添加成员。wd2law 会在后台启动每个成员的 agent；也可以用 spawn 由你自己的 agent 启动："))
-	ready := readyTasks(lt)
-	ex := ""
-	if len(ready) > 0 {
-		ex = " --task " + ready[0]
-	}
-	e.printf("  wd2law team add %s%s\n  wd2law spawn %s%s\n", lt.first(), ex, lt.first(), ex)
+	e.printf("%s\n", e.t("next: `wd2law team staff` builds the members the ready tasks need; start each one with your own agent (the brief it prints is the subagent prompt, in the member's worktree):",
+		"下一步：`wd2law team staff` 按就绪任务组建成员；然后用你自己的 agent 启动每个成员（打印出的简报就是 subagent 的 prompt，工作目录为成员的 worktree）："))
 	return nil
 }
 
@@ -531,31 +534,6 @@ func nextTeamID(s *store.Store) string {
 	return fmt.Sprintf("TM%d", n+1)
 }
 
-func readyTasks(lt *liveTeam) []string {
-	var out []string
-	for _, t := range lt.Tasks {
-		if t.Stage == lt.first() && lt.depsDone(t) {
-			out = append(out, t.ID)
-		}
-	}
-	return out
-}
-
-func suggestRoster(lt *liveTeam, roles string) []string {
-	if roles != "" {
-		return strings.Split(roles, ",")
-	}
-	n := len(readyTasks(lt))
-	if n > 2 {
-		n = 2
-	}
-	if n < 1 {
-		n = 1
-	}
-	out := []string{fmt.Sprintf("%s:%d", lt.first(), n)}
-	return append(out, lt.Pipeline[1:]...)
-}
-
 // ---------- members ----------
 
 func rolePrefix(role string) string {
@@ -683,6 +661,112 @@ func teamAdd(e *Env, s *store.Store, lt *liveTeam, role string, host bool) (*liv
 	return lt.member(name), nil
 }
 
+// teamStaff builds the members the ready tasks need, one role at a time, as
+// host members: wd2law creates worktree, branch, assignment and brief, and the
+// lead starts each one with its own agent (the spawn route). It is idempotent:
+// a stage that already has enough members gets none, and team_max_parallel caps
+// the members waiting to start.
+func teamStaff(e *Env, s *store.Store) error {
+	lt, err := needLead(e, s)
+	if err != nil {
+		return err
+	}
+	for _, id := range refreshScope(s, lt) {
+		e.printf("%s %s\n", e.t("took in", "纳入"), id)
+	}
+	if lt, err = loadLive(s, lt.ID); err != nil {
+		return err
+	}
+	want, err := parseRoles(e.Args.Str("roles"))
+	if err != nil {
+		return err
+	}
+	if len(want) == 0 {
+		want = lt.Roles
+	}
+	for role := range want {
+		if !hasString(lt.Pipeline, role) {
+			return fmt.Errorf("%s %q: %s", e.t("not a pipeline stage", "不是流水线阶段"), role, strings.Join(lt.Pipeline, "→"))
+		}
+	}
+	active := 0
+	for _, m := range lt.Members {
+		if m.Status != "stopped" {
+			active++
+		}
+	}
+	var added []string
+	capped := false
+	for _, role := range lt.Pipeline {
+		// ready work for this stage: its turn, dependencies done, no member yet
+		var work []string
+		for _, t := range lt.Tasks {
+			if t.Stage == role && lt.depsDone(t) && t.Owners[role] == "" {
+				work = append(work, t.ID)
+			}
+		}
+		if len(work) == 0 {
+			continue
+		}
+		n, set := want[role]
+		if !set {
+			n = len(work)
+		}
+		have := 0
+		for _, m := range lt.Members {
+			if m.Role == role && m.Status != "stopped" {
+				have++
+			}
+		}
+		need := n - have
+		if need > len(work) {
+			need = len(work)
+		}
+		for i := 0; i < need; i++ {
+			if active >= maxParallel(s) {
+				capped = true
+				break
+			}
+			sub := *e
+			sub.Args = Args{flags: map[string][]string{"task": {work[i]}}}
+			for _, k := range []string{"agent", "model"} {
+				if v := e.Args.Str(k); v != "" {
+					sub.Args.flags[k] = []string{v}
+				}
+			}
+			m, err := teamAdd(&sub, s, lt, role, true)
+			if err != nil {
+				return err
+			}
+			added = append(added, m.ID)
+			active++
+			if lt, err = loadLive(s, lt.ID); err != nil {
+				return err
+			}
+		}
+	}
+	if len(added) == 0 {
+		e.printf("%s\n", e.t("nothing to staff: every ready task has a member, or add tasks first",
+			"没有要组建的成员：每个就绪任务都已有成员，或先加任务"))
+		if capped {
+			e.printf("%s (team_max_parallel %d)\n", e.t("team_max_parallel reached: stop a member to make room",
+				"已达 team_max_parallel：停掉一个成员腾出位置"), maxParallel(s))
+		}
+		return nil
+	}
+	e.printf("%s %s\n", e.t("staffed:", "已组建："), strings.Join(added, ", "))
+	for _, id := range added {
+		m := lt.member(id)
+		e.printf("%s %s (%s, %s) · %s · %s %s\n", e.t("member", "成员"), m.ID, m.Role, m.Agent, m.Worktree, e.t("branch", "分支"), m.Branch)
+		printHostSpawn(e, s, lt, m)
+	}
+	if capped {
+		e.printf("%s (team_max_parallel %d)\n", e.t("team_max_parallel reached: the rest waits; stop a member or raise it",
+			"已达 team_max_parallel：其余等待；停掉成员或调高它"), maxParallel(s))
+	}
+	return nil
+}
+
 func reportAdded(e *Env, s *store.Store, id string) error {
 	lt, err := loadLive(s, mustTeam(s))
 	if err != nil {
@@ -762,8 +846,8 @@ func cmdSpawn(e *Env) error {
 
 func printHostSpawn(e *Env, s *store.Store, lt *liveTeam, m *liveMember) {
 	path := filepath.Join(liveDir(s, lt.ID), "briefs", m.ID+".md")
-	e.printf("%s\n", e.t(fmt.Sprintf("Start %s with your own agent: open a sub-agent or a new session whose working directory is %s (Claude Code: a subagent or new session there; DeepSeek Harness: a sub-agent; any other agent: a new terminal there), and give it the brief below as its prompt (saved at %s):", m.ID, m.Worktree, path),
-		fmt.Sprintf("用你自己的 agent 启动 %s：新开一个子 agent 或新 session，工作目录为 %s（Claude Code：在那里开子 agent 或新 session；DeepSeek Harness：sub-agent；其他 agent：在那里开新终端），把下面的简报作为它的 prompt（已保存在 %s）：", m.ID, m.Worktree, path)))
+	e.printf("%s\n", e.t(fmt.Sprintf("Start %s with your own agent: open a sub-agent or a new session whose working directory is %s (DeepSeek Harness: `subagent` with `cwd` there and `name` set to the member id; Claude Code: a subagent or new session there; any other agent: a new terminal there), give it the brief below verbatim as its prompt (saved at %s), and start it as a full agent — same preset and tools, nothing trimmed — so it edits, runs tests and commits in its worktree:", m.ID, m.Worktree, path),
+		fmt.Sprintf("用你自己的 agent 启动 %s：新开一个子 agent 或新 session，工作目录为 %s（DeepSeek Harness：用 `subagent`，`cwd` 设为该目录、`name` 用成员 id；Claude Code：在那里开子 agent 或新 session；其他 agent：在那里开新终端），把下面的简报原文作为它的 prompt（已保存在 %s），并按完整 agent 启动它——同样的 preset 和工具，不要裁剪——让它能在自己的 worktree 里改代码、跑测试、提交：", m.ID, m.Worktree, path)))
 	b, _ := os.ReadFile(path)
 	e.printf("-----\n%s-----\n", string(b))
 }
@@ -1194,8 +1278,8 @@ func leadTodo(e *Env, s *store.Store, lt *liveTeam) []string {
 					"%s 在等另一个仓库的 %s [%s]：%s"), t.ID, d, st, crossRepoCmd(s, d)))
 			}
 		case t.Owners[t.Stage] == "" && !lt.Auto:
-			out = append(out, fmt.Sprintf(e.t("%s (%s) has no member: `wd2law team add %s --task %s` or `wd2law team assign %s <member>`",
-				"%s（%s）没有成员：`wd2law team add %s --task %s` 或 `wd2law team assign %s <成员>`"), t.ID, t.Stage, t.Stage, t.ID, t.ID))
+			out = append(out, fmt.Sprintf(e.t("%s (%s) has no member: `wd2law team staff` builds one from the ready tasks, then start it with your own agent",
+				"%s（%s）没有成员：`wd2law team staff` 会按就绪任务组建成员，再用你自己的 agent 启动"), t.ID, t.Stage))
 		}
 	}
 	if len(merge) > 0 {

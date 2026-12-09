@@ -51,3 +51,5 @@ Use `team` when the work needs judgement along the way; use `loop` for batches, 
 `spawn` is `launch=host`: wd2law does what it can do reliably — create the worktree and branch, write the brief — then **prints the brief** for your own agent to start a sub-agent or a new session (with its own subagent tool, session API and permissions), and the member runs `team join`.
 
 The result is the same: the member works one task stage in its own worktree. Only who starts the process differs. Use `spawn` when `team add` cannot start in your app, or when you want to choose the model and permissions yourself.
+
+`wd2law team staff` takes the `spawn` route by default: it builds the members the ready tasks need as `host` members and prints one brief each, starting no agent, so the lead's own agent starts them with its full preset and tools. `team add` stays for a member wd2law should start in the background, and `loop` uses it.
