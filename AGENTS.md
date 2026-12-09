@@ -1,12 +1,12 @@
 <!-- wd2law:begin -->
-## wd2law project management
-- Project state is in `.wd2law/`; change it only via the `wd2law` CLI and never read it wholesale. Start or resume work with `wd2law`.
-- Start a task: `wd2law start [task]`; before pausing or when context is long: `wd2law note "progress"`.
-- Finished task: `wd2law done`, then clean up what it lists; hand off: `wd2law save`. Details: the `wd2law` skill.
+## wd2law 项目管理
+- 项目状态在 `.wd2law/`，只通过 `wd2law` CLI 修改，不要整体读取；开始或继续工作先运行 `wd2law`。
+- 开始任务 `wd2law start [任务]`；暂停或上下文很长时 `wd2law note "进展"`。
+- 任务完成用 `wd2law done` 并按其输出清理；交接用 `wd2law save`。命令详见 `wd2law` skill。
 
-### Project rules
-- Flags and output format are a contract; changing them needs a `wd2law decide` record.
-- Errors go to stderr with a non-zero exit code; stdout stays machine-readable.
-- `--help` stays accurate; run `go test ./...` before done.
-- Conventions: branch `main`; build `go build ./...`; test `go test ./...`
+### 项目规则
+- 参数和输出格式是契约，修改需要决策记录（`wd2law decide`）。
+- 错误输出到 stderr 并返回非零退出码；stdout 保持可被程序解析。
+- `--help` 保持准确；完成前运行 `go test ./...`。
+- 约定：build `go build ./...`；test `go test ./...`
 <!-- wd2law:end -->
