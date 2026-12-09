@@ -36,17 +36,36 @@ func TestInstallAll(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".hermes/skills/wd2law/wd2law/commands/done.md")); err != nil {
 		t.Fatal("hermes: commands should live inside the skill")
 	}
-	// DeepSeek Harness: skill bundles plus user-only flat skills for commands
+	// DeepSeek Harness: the / menu lists the main skill and the daily commands
+	// only; every other command ships as a doc inside the skill bundle.
 	dsh, err := os.ReadFile(filepath.Join(home, ".dsh/skills/wd2law-done.md"))
 	if err != nil || !strings.HasPrefix(string(dsh), "---\nname: wd2law-done\ndescription: ") ||
-		!strings.Contains(string(dsh), "disable-model-invocation: true") || strings.Contains(string(dsh), "$ARGUMENTS") {
-		t.Fatalf("dsh command: %s %v", dsh, err)
+		!strings.Contains(string(dsh), "disable-model-invocation: true") ||
+		strings.Contains(string(dsh), "user-invocable") || strings.Contains(string(dsh), "$ARGUMENTS") {
+		t.Fatalf("dsh menu command: %s %v", dsh, err)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law/SKILL.md")); err != nil {
-		t.Fatal("dsh: skill bundle missing")
+	dshMain, err := os.ReadFile(filepath.Join(home, ".dsh/skills/wd2law/SKILL.md"))
+	if err != nil || strings.Contains(string(dshMain), "user-invocable") || strings.Contains(string(dshMain), "argument-hint") {
+		t.Fatalf("dsh: the main entry must stay in the menu: %s %v", dshMain, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(home, ".dsh/skills/wd2law-report/SKILL.md")); err != nil ||
+		!strings.HasPrefix(string(b), "---\nuser-invocable: false\n") {
+		t.Fatalf("dsh: other skills stay off the menu: %s %v", b, err)
 	}
 	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law-report.md")); err == nil {
 		t.Fatal("dsh: wd2law-report command would shadow the wd2law-report skill")
+	}
+	if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law-decide.md")); err == nil {
+		t.Fatal("dsh: a command outside the daily set became a menu skill again")
+	}
+	if b, err := os.ReadFile(filepath.Join(home, ".dsh/skills/wd2law/commands/decide.md")); err != nil ||
+		strings.HasPrefix(string(b), "---") || strings.Contains(string(b), "$ARGUMENTS") {
+		t.Fatalf("dsh: a command off the menu must stay readable: %s %v", b, err)
+	}
+	for _, c := range MenuCommands {
+		if _, err := os.Stat(filepath.Join(home, ".dsh/skills/wd2law-"+c+".md")); err != nil {
+			t.Fatalf("dsh: menu command %s is not shipped", c)
+		}
 	}
 	// Claude's / menu: the main entry /wd2law and the daily commands; other commands and skills are Claude-only
 	for name, hidden := range map[string]bool{

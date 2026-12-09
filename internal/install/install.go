@@ -39,9 +39,11 @@ var Adapters = []Adapter{
 	{Name: "opencode", Detect: ".config/opencode", Commands: ".config/opencode/command", Format: "md", PCommands: ".opencode/command"},
 	{Name: "pi", Detect: ".pi", Skills: ".pi/agent/skills", Commands: ".pi/agent/prompts", Format: "md"},
 	{Name: "hermes", Detect: ".hermes", Skills: ".hermes/skills/wd2law", Note: "commands live inside the wd2law skill: say \"wd2law-<name>\""},
-	// DeepSeek Harness (CLI and Desktop) reads ~/.dsh/skills; commands become user-only skills there.
+	// DeepSeek Harness (CLI and Desktop) reads ~/.dsh/skills; the daily commands
+	// become user-only menu skills there and the rest ship as command docs.
 	{Name: "dsh", Detect: ".dsh", Skills: ".dsh/skills", Commands: ".dsh/skills", Format: "dsh",
-		PSkills: ".dsh/skills", PCommands: ".dsh/skills", Note: "commands appear as /wd2law-<name>"},
+		PSkills: ".dsh/skills", PCommands: ".dsh/skills",
+		Note: "the / menu shows /wd2law and the daily commands; any other command runs as /wd2law <command>"},
 	{Name: "generic", Note: "skills and commands under ~/.wd2law/skills; point your agent's rules at them"},
 }
 
@@ -138,7 +140,9 @@ func Plan(a Adapter, root string) ([]File, error) {
 	switch {
 	case skills != "":
 		skillRoot = filepath.Join(base, skills)
-		embedCmds = commands == ""
+		// DeepSeek Harness keeps the main skill as the only entry and reads
+		// commands/<name>.md for everything the menu no longer lists.
+		embedCmds = commands == "" || a.Format == "dsh"
 	case root == "":
 		skillRoot = SharedDir() // agents without native skills read them from here
 		embedCmds = commands == ""
@@ -158,6 +162,11 @@ func Plan(a Adapter, root string) ([]File, error) {
 				} else {
 					b = hideFromMenu(b) // Claude still loads skills on its own; the / menu lists only the daily commands
 				}
+			}
+			// DeepSeek Harness: the / menu lists the main entry and the daily
+			// commands; every other skill stays model-invocable but out of it.
+			if a.Format == "dsh" && d.Name() == "SKILL.md" && p != "skills/wd2law/SKILL.md" {
+				b = hideFromMenu(b)
 			}
 			out = append(out, File{filepath.Join(skillRoot, filepath.FromSlash(strings.TrimPrefix(p, "skills/"))), b})
 			return nil
@@ -189,8 +198,13 @@ func Plan(a Adapter, root string) ([]File, error) {
 		}
 		switch a.Format {
 		case "dsh":
-			// a skill bundle of the same name (wd2law-report) already covers the command
+			// A skill bundle of the same name (wd2law-report) already covers
+			// the command, and a command outside the daily set is not a menu
+			// entry: the main skill reads the embedded commands/<name>.md.
 			if _, err := fs.Stat(content.FS, path.Join("skills", name, "SKILL.md")); err == nil {
+				continue
+			}
+			if !isMenuCommand(name) {
 				continue
 			}
 			out = append(out, File{filepath.Join(base, commands, name+".md"), dshCommand(b, name)})
@@ -207,10 +221,11 @@ func Plan(a Adapter, root string) ([]File, error) {
 	return out, nil
 }
 
-// MenuCommands are the daily commands Claude's / menu shows, beside the main
-// entry /wd2law (the wd2law skill), which runs any other command by name.
-// Every other command and skill gets user-invocable: false: Claude still runs
-// it when asked in words, but the menu stays short.
+// MenuCommands are the daily commands the / menu shows, beside the main entry
+// /wd2law (the wd2law skill), which runs any other command by name. They are
+// the only commands Claude and DeepSeek Harness list; everything else there
+// gets user-invocable: false (Claude still runs it when asked in words, DSH
+// reads its commands/<name>.md doc), so the menu stays short.
 var MenuCommands = []string{"start", "note", "save", "continue", "done", "status", "clean", "team", "spawn", "loop", "want", "load"}
 
 func isMenuCommand(name string) bool {

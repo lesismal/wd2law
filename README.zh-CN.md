@@ -41,7 +41,7 @@
 git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 ```
 
-该脚本用 Go 1.25+ 构建 CLI 并运行 `wd2law install`。这个命令会找出本机上的 agent，并为每个 agent 安装 skill 和命令。可用 `wd2law install --agent claude,codex` 显式指定 agent，或用 `--project` 只安装到单个仓库。`wd2law uninstall` 只删除 wd2law 写入的文件。hooks 需要显式开启：`wd2law install --agent claude --hooks` 安装 Claude Code hooks；在仓库内运行 `wd2law install --git-hooks` 会为提交追加 `Wd2law-Task` trailer，并把每个提交关联到当前 session。
+该脚本用 Go 1.25+ 构建 CLI 并运行 `wd2law install`。这个命令会找出本机上的 agent，并为每个 agent 安装 skill 和命令。可用 `wd2law install --agent claude,codex` 显式指定 agent，或用 `--project` 只安装到单个仓库。Claude Code 和 DeepSeek Harness 会保持 `/` 菜单精简：只有 `/wd2law` 和常用命令（`start`、`note`、`save`、`continue`、`done`、`status`、`clean`、`team`、`spawn`、`loop`、`want`、`load`）；其余命令通过 `/wd2law <command>` 运行。`wd2law uninstall` 只删除 wd2law 写入的文件。hooks 需要显式开启：`wd2law install --agent claude --hooks` 安装 Claude Code hooks；在仓库内运行 `wd2law install --git-hooks` 会为提交追加 `Wd2law-Task` trailer，并把每个提交关联到当前 session。
 
 | agent | 命令 | skill |
 |---|---|---|
@@ -51,7 +51,7 @@ git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 | Cursor、OpenCode | `/wd2law-*` | 通过 `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | 说 `wd2law-<name>` | `~/.hermes/skills/wd2law` |
-| DeepSeek Harness（CLI 和 Desktop） | `/wd2law-*` | `~/.dsh/skills` |
+| DeepSeek Harness（CLI 和 Desktop） | `/wd2law` + 常用命令；其余用 `/wd2law <command>` | `~/.dsh/skills` |
 | T3 Code | —（控制面：它的会话里跑 Claude Code、Codex 等，skill 由那些 agent 提供） | `wd2law load --agent t3` 加入项目（`t3 project add`） |
 
 ### 更新

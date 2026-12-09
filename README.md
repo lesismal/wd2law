@@ -41,7 +41,7 @@
 git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 ```
 
-The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. `wd2law uninstall` removes only the files wd2law wrote. Hooks are opt-in: `wd2law install --agent claude --hooks` adds Claude Code hooks, and `wd2law install --git-hooks` (run inside a repo) adds a `Wd2law-Task` commit trailer and links each commit to the open session.
+The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command finds the agents on your machine and installs skills and commands for each. Pick agents explicitly with `wd2law install --agent claude,codex`, or install into a single repo with `--project`. Claude Code and DeepSeek Harness keep the `/` menu short: `/wd2law` plus the daily commands (`start`, `note`, `save`, `continue`, `done`, `status`, `clean`, `team`, `spawn`, `loop`, `want`, `load`); every other command runs as `/wd2law <command>`. `wd2law uninstall` removes only the files wd2law wrote. Hooks are opt-in: `wd2law install --agent claude --hooks` adds Claude Code hooks, and `wd2law install --git-hooks` (run inside a repo) adds a `Wd2law-Task` commit trailer and links each commit to the open session.
 
 | agent | commands | skills |
 |---|---|---|
@@ -51,7 +51,7 @@ The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command 
 | Cursor, OpenCode | `/wd2law-*` | via `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | say `wd2law-<name>` | `~/.hermes/skills/wd2law` |
-| DeepSeek Harness (CLI and Desktop) | `/wd2law-*` | `~/.dsh/skills` |
+| DeepSeek Harness (CLI and Desktop) | `/wd2law` + daily commands; the rest run as `/wd2law <command>` | `~/.dsh/skills` |
 | T3 Code | — (a control plane: its threads run Claude Code, Codex and others, which bring their own skills) | `wd2law load --agent t3` adds the projects (`t3 project add`) |
 
 ### Update
