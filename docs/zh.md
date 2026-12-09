@@ -38,6 +38,7 @@ wd2law report --format pptx  # 可以直接交给别人的幻灯片
 
 ## 文档
 
+- [常见问题](faq.zh-CN.html) —— `note` 与 `save` 的区别、`loop` 为什么不需要主管、`spawn` 为什么由你的 agent 启动
 - [数据规格](spec.zh-CN.html) · [Data spec](spec.html)
 - [README（中文）](https://github.com/lesismal/wd2law/blob/main/README.zh-CN.md)
 - [Skills 参考](https://github.com/lesismal/wd2law/tree/main/content/skills)（planning、session、handoff、team、data）

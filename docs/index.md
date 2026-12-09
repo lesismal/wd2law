@@ -38,6 +38,7 @@ wd2law report --format pptx  # a deck you can hand to someone
 
 ## Documentation
 
+- [FAQ](faq.html) — `note` vs `save`, why `loop` needs no lead agent, why `spawn` is started by your own agent.
 - [Data spec](spec.html) — the format wd2law writes and reads.
 - [README](https://github.com/lesismal/wd2law#readme) — install, every command, teams, loops, workspaces.
 - [Skills reference](https://github.com/lesismal/wd2law/tree/main/content/skills) — what the agent skills load (`planning`, `session`, `handoff`, `team`, `data`).
