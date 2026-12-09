@@ -1203,7 +1203,7 @@ func printBoard(e *Env, s *store.Store, lt *liveTeam) {
 		e.printf("%s\n", line)
 	}
 	if len(lt.Members) == 0 {
-		e.printf("  %s\n", e.t("no members yet: `wd2law team add <role>`", "还没有成员：`wd2law team add <角色>`"))
+		e.printf("  %s\n", e.t("no members yet: `wd2law team staff` builds them from the ready tasks", "还没有成员：`wd2law team staff` 会按就绪任务组建"))
 	}
 	printTasks(e, lt)
 	for _, t := range leadTodo(e, s, lt) {
