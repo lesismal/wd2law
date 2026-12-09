@@ -1,5 +1,5 @@
 ---
-description: Load every wd2law project on this machine into the agent apps — Claude environments, Codex projects, DeepSeek Harness workspaces — after switching agent or account
+description: Load every wd2law project on this machine into the agent apps — Claude environments, Codex projects, DeepSeek Harness workspaces and T3 Code projects — after switching agent or account
 argument-hint: "[--agent claude,codex,dsh] [--dry-run]"
 ---
 Use this after the user switches to another agent app, or signs in to another account of the same one, so that every project registered with wd2law shows up there again.

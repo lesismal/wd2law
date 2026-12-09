@@ -36,12 +36,13 @@ The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command 
 | agent | commands | skills |
 |---|---|---|
 | Claude Code | `/wd2law-*` | `~/.claude/skills` |
-| Codex (and T3 Code) | `/prompts:wd2law-*` | `~/.codex/skills` |
+| Codex | `/prompts:wd2law-*` | `~/.codex/skills` |
 | Gemini CLI | `/wd2law-*` (TOML) | via `~/.wd2law/skills` |
 | Cursor, OpenCode | `/wd2law-*` | via `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | say `wd2law-<name>` | `~/.hermes/skills/wd2law` |
 | DeepSeek Harness (CLI and Desktop) | `/wd2law-*` | `~/.dsh/skills` |
+| T3 Code | — (a control plane: its threads run Claude Code, Codex and others, which bring their own skills) | `wd2law load --agent t3` adds the projects (`t3 project add`) |
 
 ### Update
 

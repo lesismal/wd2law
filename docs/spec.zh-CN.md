@@ -121,7 +121,7 @@ wd2law 自己读取的约定（`project.yaml` 的 `conventions`，不写入规�
 - `wd2law update` 对每个项目，先按顺序运行从项目的 schema 到当前 schema 的迁移（每一步成功后写入 `schema_version`），再运行把 wd2law 生成的文件更新到本版本的修复（目前只有规则区块）。某一步要改的文件有未提交的改动时，这一步被跳过并列出；跳过的迁移会让后面的迁移也停下。不会自动提交。
 - `wd2law update --json` 输出 `{from, to, latest, method, replaced, installs: [{install, written, stale, error}], projects: [{name, path, schema, applied: [{step, files}], pending, skipped: [{step, reason}], error}], note}`。`method` 是 `release`、`go` 或 `source`；加 `--dry-run` 时步骤列在 `pending` 里。
 
-- `wd2law load` 把每个缺少的已注册项目加入各 agent 应用自己的列表，从不修改或删除已有条目：Claude 桌面版当前登录账号的 environment（应用数据目录下的 `ccd-session-presets.json`，账号取自其 `config.json`；新 environment 沿用该账号最近使用的那个的设置）、Codex 应用的 project（app-server 的 `project/list` 和 `project/create`，优先经 `app-server proxy` 连接正在运行的 app server，否则自己启动 `codex app-server`；幂等键 `wd2law:<路径哈希>`）、DeepSeek Harness 的工作区（`~/.dsh/storages/workspace.json`）。未安装的应用跳过。`--json` 输出 `[{app, store, account, added, present, skipped, error}]`；有任何错误时以非零退出。
+- `wd2law load` 把每个缺少的已注册项目加入各 agent 应用自己的列表，从不修改或删除已有条目：Claude 桌面版当前登录账号的 environment（应用数据目录下的 `ccd-session-presets.json`，账号取自其 `config.json`；新 environment 沿用该账号最近使用的那个的设置）、Codex 应用的 project（app-server 的 `project/list` 和 `project/create`，优先经 `app-server proxy` 连接正在运行的 app server，否则自己启动 `codex app-server`；幂等键 `wd2law:<路径哈希>`）、DeepSeek Harness 的工作区（`~/.dsh/storages/workspace.json`）以及 T3 Code 的项目（`t3 project add <目录>`，T3 自己的 `~/.t3`；它是控制面，会话里跑 Claude Code、Codex 等，所以 skill 来自那些 agent 而不是 T3）。未安装的应用跳过。`--json` 输出 `[{app, store, account, added, present, skipped, error}]`；有任何错误时以非零退出。
 
 ## ID
 

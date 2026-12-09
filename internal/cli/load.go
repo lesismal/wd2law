@@ -21,7 +21,7 @@ import (
 )
 
 func init() {
-	reg("load", "[--agent claude,codex,dsh] [--dry-run] [--json]   add every project registered on this machine to the agent apps' own lists — Claude desktop environments (the signed-in account), Codex app projects, DeepSeek Harness workspaces — after switching agent or account; only adds, never changes or removes", cmdLoad)
+	reg("load", "[--agent claude,codex,dsh,t3] [--dry-run] [--json]   add every project registered on this machine to the agent apps' own lists — Claude desktop environments (the signed-in account), Codex app projects, DeepSeek Harness workspaces — after switching agent or account; only adds, never changes or removes", cmdLoad)
 	usageZh["load"] = "[--agent claude,codex,dsh] [--dry-run] [--json]   把本机注册的所有项目加入各 agent 应用自己的列表——Claude 桌面版的 environment（当前登录的账号）、Codex 应用的 project、DeepSeek Harness 的工作区；切换 agent 或账号后使用；只添加，不修改也不删除"
 }
 
@@ -36,6 +36,7 @@ var loadApps = []loadApp{
 	{"claude", "Claude desktop environments", loadClaude},
 	{"codex", "Codex projects", loadCodex},
 	{"dsh", "DeepSeek Harness workspaces", loadDSH},
+	{"t3", "T3 Code projects", loadT3},
 }
 
 // loadResult is what one app got.
@@ -58,13 +59,15 @@ func cmdLoad(e *Env) error {
 			a = "claude"
 		case "deepseek", "deepseek-harness", "dsh-desktop", "deepseek-harness-desktop":
 			a = "dsh"
+		case "t3code", "t3-code":
+			a = "t3"
 		}
 		found := false
 		for _, app := range loadApps {
 			found = found || app.name == a
 		}
 		if !found {
-			return badUsage("unknown agent %q for load (claude|codex|dsh)", a)
+			return badUsage("unknown agent %q for load (claude|codex|dsh|t3)", a)
 		}
 		want[a] = true
 	}
@@ -587,4 +590,36 @@ func newUUID() string {
 	b[8] = b[8]&0x3f | 0x80
 	h := hex.EncodeToString(b[:])
 	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// lookT3 finds the T3 Code CLI; a variable so tests can stand one in.
+var lookT3 = exec.LookPath
+
+// loadT3 adds the projects to T3 Code with `t3 project add`. T3 is a control
+// plane for other agents, not a CLI of its own kind: its threads run Claude
+// Code, Codex and the rest, so skills and commands come from those adapters,
+// while the project list is T3's own (~/.t3). The command is idempotent by path.
+func loadT3(projects []store.RegEntry, dry bool) loadResult {
+	r := loadResult{Store: "~/.t3"}
+	exe, err := lookT3("t3")
+	if err != nil {
+		r.Skipped = "t3 is not installed"
+		return r
+	}
+	for _, p := range projects {
+		if dry {
+			r.Added = append(r.Added, p.Name)
+			continue
+		}
+		out, err := exec.Command(exe, "project", "add", p.Root).CombinedOutput()
+		if err != nil {
+			r.Error = strings.TrimSpace(string(out))
+			if r.Error == "" {
+				r.Error = err.Error()
+			}
+			return r
+		}
+		r.Added = append(r.Added, p.Name)
+	}
+	return r
 }

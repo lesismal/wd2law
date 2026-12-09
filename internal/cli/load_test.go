@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -70,7 +71,9 @@ func TestLoad(t *testing.T) {
 	codex := &fakeCodex{roots: map[string]string{}}
 	saved := openCodex
 	openCodex = func() (codexConn, string, error) { return codex, "fake", nil }
-	defer func() { openCodex = saved }()
+	savedT3 := lookT3
+	lookT3 = func(string) (string, error) { return "", errors.New("not installed") }
+	defer func() { openCodex = saved; lookT3 = savedT3 }()
 
 	// --dry-run changes nothing
 	out := h.run("2026-12-01T09:01", "load", "--dry-run")
@@ -131,10 +134,13 @@ func TestLoad(t *testing.T) {
 	// a second run adds nothing
 	out = h.run("2026-12-01T09:03", "load", "--json")
 	var res []loadResult
-	if err := json.Unmarshal([]byte(out), &res); err != nil || len(res) != 3 {
+	if err := json.Unmarshal([]byte(out), &res); err != nil || len(res) != 4 {
 		t.Fatalf("json: %s", out)
 	}
 	for _, r := range res {
+		if r.Skipped != "" {
+			continue // t3 is not installed in this test
+		}
 		if len(r.Added) != 0 || r.Present != 1 {
 			t.Fatalf("second run: %+v", r)
 		}
@@ -155,7 +161,39 @@ func TestLoad(t *testing.T) {
 	os.RemoveAll(filepath.Join(home, ".dsh"))
 	openCodex = func() (codexConn, string, error) { return nil, "", errSkip("codex not found") }
 	out = h.run("2026-12-01T09:06", "load")
-	if strings.Count(out, "skipped") != 3 {
+	if strings.Count(out, "skipped") != 4 {
 		t.Fatalf("not installed: %s", out)
+	}
+}
+
+// T3 Code is a control plane: wd2law adds the projects with `t3 project add`.
+func TestLoadT3(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake t3 is a shell script")
+	}
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--name", "alpha")
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls")
+	script := filepath.Join(dir, "t3")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$@\" >> "+calls+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	saved := lookT3
+	lookT3 = func(string) (string, error) { return script, nil }
+	defer func() { lookT3 = saved }()
+
+	if out := h.run("2026-12-01T09:01", "load", "--agent", "t3", "--dry-run"); !strings.Contains(out, "would add 1") {
+		t.Fatalf("dry run: %s", out)
+	}
+	if b, _ := os.ReadFile(calls); len(b) > 0 {
+		t.Fatalf("dry run ran t3: %s", b)
+	}
+	if out := h.run("2026-12-01T09:02", "load", "--agent", "t3"); !strings.Contains(out, "added 1") {
+		t.Fatalf("load: %s", out)
+	}
+	b, _ := os.ReadFile(calls)
+	if !strings.Contains(string(b), "project add "+h.root) {
+		t.Fatalf("t3 calls: %s", b)
 	}
 }

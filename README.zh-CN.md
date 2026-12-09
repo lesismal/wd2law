@@ -36,12 +36,13 @@ git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 | agent | 命令 | skill |
 |---|---|---|
 | Claude Code | `/wd2law-*` | `~/.claude/skills` |
-| Codex（及 T3 Code） | `/prompts:wd2law-*` | `~/.codex/skills` |
+| Codex | `/prompts:wd2law-*` | `~/.codex/skills` |
 | Gemini CLI | `/wd2law-*`（TOML） | 通过 `~/.wd2law/skills` |
 | Cursor、OpenCode | `/wd2law-*` | 通过 `~/.wd2law/skills` |
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | 说 `wd2law-<name>` | `~/.hermes/skills/wd2law` |
 | DeepSeek Harness（CLI 和 Desktop） | `/wd2law-*` | `~/.dsh/skills` |
+| T3 Code | —（控制面：它的会话里跑 Claude Code、Codex 等，skill 由那些 agent 提供） | `wd2law load --agent t3` 加入项目（`t3 project add`） |
 
 ### 更新
 
