@@ -82,6 +82,11 @@ func (w *Workspace) Member(name string) *WorkspaceRepo {
 
 // Root is a member's project root under this workspace root.
 func (w *Workspace) Root(wsRoot string, m *WorkspaceRepo) string {
+	return MemberRoot(wsRoot, m)
+}
+
+// MemberRoot resolves a member's stored path to its project root.
+func MemberRoot(wsRoot string, m *WorkspaceRepo) string {
 	p := m.Path
 	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
 		return filepath.Join(Home(), filepath.FromSlash(p[2:]))

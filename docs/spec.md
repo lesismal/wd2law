@@ -69,7 +69,8 @@ An optional layer above projects: one directory whose repos are viewed and drive
 - `wd2law workspace show` adds each member's milestones and the work in flight;
 - `context` prints what each member would do next;
 - `report` writes a portfolio deck to `.wd2law/reports/<date>/portfolio.html`;
-- `start <member>[:<task>]` runs the usual start inside that member's repo, so a workspace is driven from one place.
+- `start <member>[:<task>]` runs the usual start inside that member's repo, so a workspace is driven from one place;
+- `loop [M...] ["goal"] [--for 8h | --once] [--land]` supervises one loop per member repo: each tick it advances the loop a repo already has and starts one where work is ready now. Readiness goes through the workspace, so a repo whose task waits on another repo is left alone until that repo is done, and starts by itself then. A repo led by hand (a team, not a loop) is left alone; a loop that was stopped is resumed when new work arrives; `--land` also merges each finished repo's integration branch into its base branch. `workspace loop status` shows every repo's loop, `workspace loop stop` stops them all. Each repo keeps its own team, branch and members: the supervisor schedules, it does not merge across repos.
 
 A task dependency may name a member's task instead of one here: `wd2law task add M0 "..." --deps api:M1-T03` (member name, or its path in the workspace, then `:`, then the task id). Readiness counts that task as met only when it is done or dropped, `task show` prints each dependency with its status, and `task add`/`task set` refuse a reference that does not resolve. The `start` warning and the report's waiting list follow it too. `doctor` reports a reference that has stopped resolving as L08. A reference belongs to the task, not to `workspace.yaml`.
 

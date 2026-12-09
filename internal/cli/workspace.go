@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	reg("workspace", "init [--name N] [--lang zh|en] | add <dir>... [--name N] | remove <name|dir>... | list [--json] | show [--json]   the optional layer above projects: several repos viewed and driven as one (.wd2law/workspace.yaml)", cmdWorkspace)
+	reg("workspace", "init [--name N] [--lang zh|en] | add <dir>... [--name N] | remove <name|dir>... | list [--json] | show [--json] | loop [M...] [\"goal\"] [--for 8h | --once] [--land] | loop status | loop stop   the optional layer above projects: several repos viewed and driven as one; `loop` drives one loop per repo, starting it when that repo has ready work (.wd2law/workspace.yaml)", cmdWorkspace)
 }
 
 func cmdWorkspace(e *Env) error {
@@ -26,10 +26,12 @@ func cmdWorkspace(e *Env) error {
 		return wsShow(e, false)
 	case "show":
 		return wsShow(e, true)
+	case "loop":
+		return wsLoop(e)
 	case "":
-		return badUsage("workspace needs an action: init, add, remove, list or show")
+		return badUsage("workspace needs an action: init, add, remove, list, show or loop")
 	}
-	return badUsage("unknown workspace action %q: use init, add, remove, list or show", e.pos(0))
+	return badUsage("unknown workspace action %q: use init, add, remove, list, show or loop", e.pos(0))
 }
 
 // wsInit creates <dir>/.wd2law/workspace.yaml, or updates its name.

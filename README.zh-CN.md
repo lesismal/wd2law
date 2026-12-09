@@ -173,10 +173,13 @@ wd2law workspace add api web docs     # 每个都是 wd2law 项目
 wd2law status                         # 每个成员一行，外加合计
 wd2law workspace show                 # 再加上每个成员的里程碑和进行中的工作
 wd2law context                        # 每个成员接下来要做什么
+wd2law workspace loop --for 8h        # 每个仓库一个 loop：有就绪工作才启动
 wd2law start web:M2-T01               # 从这里进入 web 开始工作
 wd2law task add M2 "发布 SDK" --deps web:M2-T01   # 依赖另一个仓库的任务
 wd2law report                         # 覆盖所有成员的汇总幻灯片
 ```
+
+`wd2law workspace loop` 驱动整个工作区：每个仓库各有自己的 loop（各自的分支、成员和合并），只有当它现在有能做的活时才启动 —— 因此等待别的仓库的仓库会在对方完成后自动开始。`--land` 会把每个完成仓库的工作合入它的基础分支；不加时，你准备好后逐个合入（`wd2law -C api loop land`）。你手动带团队的仓库不会被接管。
 
 一个成员里的任务可以等待另一个成员里的任务：`wd2law task add M0 "..." --deps api:M0-T02`。那个任务完成或放弃后它才就绪，`task show` 会显示每个依赖及其状态，`doctor`（L08）报告后来无法解析的引用。在成员仓库里项目总是优先，所以那里的 `wd2law status` 显示该项目自己。`workspace.yaml` 的成员路径相对工作区根，布局相同的检出因此共用同一个文件。
 

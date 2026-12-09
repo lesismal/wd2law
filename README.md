@@ -173,10 +173,13 @@ wd2law workspace add api web docs     # each one a wd2law project
 wd2law status                         # a line per member and the combined totals
 wd2law workspace show                 # plus each member's milestones and work in flight
 wd2law context                        # what each member would do next
+wd2law workspace loop --for 8h        # one loop per repo: each starts when it has ready work
 wd2law start web:M2-T01               # start inside web, from here
 wd2law task add M2 "Ship the SDK" --deps web:M2-T01   # a task that waits on another repo
 wd2law report                         # portfolio deck over the members
 ```
+
+`wd2law workspace loop` drives the whole workspace: every repo gets its own loop (with its own branch, members and merges), started only once that repo has work it can do now — so a repo that waits on another starts by itself when the other finishes. `--land` merges each finished repo's work into its base branch; without it, land each repo when you are ready (`wd2law -C api loop land`). A repo you lead by hand is left alone.
 
 A task in one member can wait on a task in another: `wd2law task add M0 "..." --deps api:M0-T02`. It becomes ready when that task is done or dropped, `task show` prints each dependency with its status, and `doctor` (L08) reports one that stopped resolving. Inside a member repo the project always wins, so `wd2law status` there shows that project. `workspace.yaml` keeps member paths relative to the workspace root, so a checkout that keeps the layout shares it unchanged.
 
