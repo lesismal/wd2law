@@ -507,7 +507,9 @@ func crossRepoCmd(s *store.Store, dep string) string {
 	}
 	p := root
 	if rel, err := filepath.Rel(s.Root, root); err == nil {
-		p = rel
+		// forward slashes: they work in every shell wd2law prints for, while a
+		// backslash would have to be quoted in a way cmd.exe does not understand
+		p = filepath.ToSlash(rel)
 	}
 	return fmt.Sprintf("wd2law -C %s start %s", shellQuote(p), task)
 }
