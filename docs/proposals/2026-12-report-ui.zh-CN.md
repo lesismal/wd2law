@@ -29,6 +29,10 @@
 
 ![7 页设计稿与深色主题一览](2026-12-report-ui/screens/contact-sheet.png)
 
+实现结果（2026-12-11，真实数据生成）：
+
+![实现后的 7 页 deck](2026-12-report-ui/screens/implemented.png)
+
 ## 1. 为什么重做
 
 ### 1.1 看到的问题
