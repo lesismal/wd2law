@@ -222,11 +222,14 @@ func TestLifecycle(t *testing.T) {
 		}
 	}
 	html, _ := os.ReadFile(filepath.Join(dir, "report.html"))
-	if n := strings.Count(string(html), `<section class="slide">`); n < 8 {
+	if n := strings.Count(string(html), `<section class="slide`); n < 6 {
 		t.Fatalf("deck has %d slides", n)
 	}
-	if !strings.Contains(string(html), "<h2 class=\"rise\">Token 用量 / Token usage</h2>") {
-		t.Fatal("deck lacks the token slide")
+	if !strings.Contains(string(html), "Token mix") && !strings.Contains(string(html), "Token 结构") {
+		t.Fatal("deck lacks the token page")
+	}
+	if !strings.Contains(string(html), "Executive summary") {
+		t.Fatal("deck lacks the executive summary")
 	}
 	if !strings.Contains(string(html), "waiting for DB access") || !strings.Contains(string(html), "On track") {
 		t.Fatal("deck lacks blocker note or summary")

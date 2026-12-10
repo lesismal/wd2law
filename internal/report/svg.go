@@ -12,16 +12,16 @@ import (
 
 // Status colors shared by every chart.
 var statusColor = map[string]string{
-	"done": "#10b981", "active": "#3b82f6", "doing": "#3b82f6", "review": "#8b5cf6",
-	"todo": "#94a3b8", "planned": "#94a3b8", "blocked": "#f59e0b", "late": "#ef4444", "dropped": "#64748b",
+	"done": "#0E9F6E", "active": "#4F46E5", "doing": "#2563EB", "review": "#7C3AED",
+	"todo": "#64748B", "planned": "#64748B", "blocked": "#C2410C", "late": "#DC2626", "dropped": "#64748B",
 }
 
 // svgStyle styles exported standalone SVGs (light theme); the HTML deck overrides via CSS variables.
 const svgStyle = `<style>
-.ax{stroke:var(--grid,#e2e8f0)}.lbl{fill:var(--fg,#0f172a);font:600 15px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.sm{fill:var(--muted,#64748b);font:13px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-.big{fill:var(--fg,#0f172a);font:800 34px system-ui,-apple-system,sans-serif}
-.track{stroke:var(--track,#e2e8f0)}.bg{fill:var(--card,#ffffff)}
+.ax{stroke:var(--grid,#E5E9F0)}.lbl{fill:var(--fg,#0E1729);font:600 13px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.sm{fill:var(--muted,#5A6B85);font:12px system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.big{fill:var(--fg,#0E1729);font:650 28px system-ui,-apple-system,sans-serif}
+.track{stroke:var(--track,#EEF1F6)}.bg{fill:var(--card,#ffffff)}
 </style>`
 
 func e(s string) string { return html.EscapeString(s) }
@@ -54,204 +54,197 @@ func trunc(s string, n int) string {
 	return s
 }
 
-// FlowSVG draws milestones as a metro line: done → active (pulsing) → planned.
+// FlowSVG draws the milestone scorecard: one row per milestone with status,
+// progress, delivery and slip. A vertical list reads far better than a metro
+// line once there are more than a handful of milestones.
 func FlowSVG(d *Data) string {
 	l := Bi()
 	n := len(d.Milestones)
-	W, H := 1180, 380
+	W := 1180
+	H := 54 + n*38 + 12
+	if n == 0 {
+		H = 140
+	}
 	var b strings.Builder
 	b.WriteString(svgOpen(W, H, l["timeline"]))
 	if n == 0 {
 		fmt.Fprintf(&b, `<text x="%d" y="%d" class="sm" text-anchor="middle">%s</text></svg>`, W/2, H/2, l["none"])
 		return b.String()
 	}
-	pad := 90
-	step := 0.0
-	if n > 1 {
-		step = float64(W-2*pad) / float64(n-1)
+	head := func(x int, text string, anchor string) {
+		fmt.Fprintf(&b, `<text x="%d" y="20" class="sm" text-anchor="%s" style="font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;fill:#93A1B5">%s</text>`, x, anchor, e(text))
 	}
-	x := func(i int) float64 {
-		if n == 1 {
-			return float64(W) / 2
-		}
-		return float64(pad) + step*float64(i)
-	}
-	y := 150.0
-	// progress position along the line: through done milestones, partially into the active one
-	prog := 0.0
+	head(0, l["milestones"], "start")
+	head(690, l["progress"], "start")
+	head(905, l["due"], "start")
+	head(1170, l["slip"], "end")
+	fmt.Fprintf(&b, `<line x1="0" y1="30" x2="%d" y2="30" class="ax"/>`, W)
 	for i, m := range d.Milestones {
-		switch m.Status {
-		case "done":
-			prog = x(i)
-		case "active":
-			prog = x(i)
-			if i+1 < n {
-				prog += step * m.Percent / 100 * 0.5
-			}
-		}
-	}
-	fmt.Fprintf(&b, `<defs><linearGradient id="gline" gradientUnits="userSpaceOnUse" x1="%.0f" y1="0" x2="%.0f" y2="0"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>`+
-		`<filter id="glow" x="-50%%" y="-50%%" width="200%%" height="200%%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`, x(0), math.Max(prog, x(0)+1))
-	fmt.Fprintf(&b, `<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" class="track" stroke-width="10" stroke-linecap="round"/>`, x(0), y, x(n-1), y)
-	if prog > x(0) {
-		fmt.Fprintf(&b, `<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="url(#gline)" stroke-width="10" stroke-linecap="round" class="grow"/>`, x(0), y, prog, y)
-	}
-	for i, m := range d.Milestones {
-		cx := x(i)
+		y := 50 + i*38
 		col := statusColor[m.Status]
 		if m.Overdue {
 			col = statusColor["late"]
 		}
-		r := 26.0
-		switch {
-		case m.Status == "done":
-			fmt.Fprintf(&b, `<circle cx="%.0f" cy="%.0f" r="%.0f" fill="%s"/>`, cx, y, r, col)
-			fmt.Fprintf(&b, `<path d="M%.1f %.1f l8 8 l14 -16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`, cx-11, y+1)
-		case m.Status == "active" || m.Overdue && m.Status != "planned":
-			fmt.Fprintf(&b, `<circle cx="%.0f" cy="%.0f" r="%.0f" fill="%s" opacity=".35" class="pulse"/>`, cx, y, r+10, col)
-			fmt.Fprintf(&b, `<circle cx="%.0f" cy="%.0f" r="%.0f" class="bg" stroke="%s" stroke-width="5" filter="url(#glow)"/>`, cx, y, r, col)
-			// progress arc
-			c := 2 * math.Pi * (r - 7)
-			fmt.Fprintf(&b, `<circle cx="%.0f" cy="%.0f" r="%.0f" fill="none" stroke="%s" stroke-width="8" stroke-dasharray="%.1f %.1f" transform="rotate(-90 %.0f %.0f)"/>`,
-				cx, y, r-7, col, c*m.Percent/100, c, cx, y)
-		default:
-			dash := ""
-			if m.Status == "dropped" {
-				dash = ` stroke-dasharray="4 4"`
-			}
-			fmt.Fprintf(&b, `<circle cx="%.0f" cy="%.0f" r="%.0f" class="bg" stroke="%s" stroke-width="4"%s/>`, cx, y, r-4, col, dash)
+		fmt.Fprintf(&b, `<line x1="0" y1="%d" x2="%d" y2="%d" stroke="#EEF1F6"/>`, y+18, W, y+18)
+		fmt.Fprintf(&b, `<circle cx="6" cy="%d" r="4" fill="%s"/>`, y+5, col)
+		fmt.Fprintf(&b, `<text x="20" y="%d" class="sm" style="font-family:ui-monospace,Menlo,monospace;font-size:11px;fill:#93A1B5">%s</text>`, y+9, e(m.ID))
+		fmt.Fprintf(&b, `<text x="64" y="%d" class="lbl" style="font-size:13px">%s</text>`, y+9, e(trunc(m.Title, 34)))
+		// progress bar
+		fmt.Fprintf(&b, `<rect x="690" y="%d" width="100" height="5" rx="2.5" fill="#EEF1F6"/>`, y+1)
+		fill := "#4F46E5"
+		if m.Status == "done" {
+			fill = statusColor["done"]
 		}
-		fmt.Fprintf(&b, `<text x="%.0f" y="%.0f" class="sm" text-anchor="middle" font-weight="700" style="font-size:15px">%s</text>`, cx, y-50, e(m.ID))
-		maxc := 14
-		if n > 5 {
-			maxc = 8
+		fmt.Fprintf(&b, `<rect x="690" y="%d" width="%.0f" height="5" rx="2.5" fill="%s"/>`, y+1, 100*m.Percent/100, fill)
+		fmt.Fprintf(&b, `<text x="802" y="%d" class="sm" style="font-size:11px">%.0f%% · %d/%d</text>`, y+9, m.Percent, m.Done, m.Total)
+		due := m.Due
+		if due == "" {
+			due = "—"
 		}
-		fmt.Fprintf(&b, `<text x="%.0f" y="%.0f" class="lbl" text-anchor="middle" style="font-size:19px">%s</text>`, cx, y+64, e(trunc(m.Title, maxc)))
-		fmt.Fprintf(&b, `<text x="%.0f" y="%.0f" class="big" text-anchor="middle" fill="%s" style="fill:%s;font-size:32px">%.0f%%</text>`, cx, y+104, col, col, m.Percent)
-		sub := fmt.Sprintf("%d/%d", m.Done, m.Total)
-		if m.Due != "" {
-			sub += " · " + m.Due[5:]
-		}
-		fmt.Fprintf(&b, `<text x="%.0f" y="%.0f" class="sm" text-anchor="middle" style="font-size:15px">%s</text>`, cx, y+130, e(sub))
+		fmt.Fprintf(&b, `<text x="905" y="%d" class="sm" style="font-size:11.5px">%s</text>`, y+9, e(due))
 		tag := l.S(m.Status)
-		if m.Overdue {
+		tc := col
+		switch {
+		case m.Status != "done":
+			tag = l.S(m.Status)
+		case m.SlipDays < 0:
+			tag = fmt.Sprintf("%s %d%s", l["early"], -m.SlipDays, l["d"])
+			tc = statusColor["done"]
+		case m.SlipDays > 0:
 			tag = fmt.Sprintf("%s %d%s", l["late"], m.SlipDays, l["d"])
-		} else if m.Status == "done" && m.SlipDays != 0 {
-			if m.SlipDays > 0 {
-				tag = fmt.Sprintf("%s %d%s", l["late"], m.SlipDays, l["d"])
-			} else {
-				tag = fmt.Sprintf("%s %d%s", l["early"], -m.SlipDays, l["d"])
-			}
+			tc = statusColor["late"]
+		default:
+			tag = l["on_time"]
+			tc = "#93A1B5"
 		}
-		fmt.Fprintf(&b, `<text x="%.0f" y="%.0f" class="sm" text-anchor="middle" style="fill:%s;font-size:15px;font-weight:700">%s</text>`, cx, y+154, col, e(tag))
-		if m.Owner != "" {
-			fmt.Fprintf(&b, `<text x="%.0f" y="%.0f" class="sm" text-anchor="middle" style="font-size:15px">@%s</text>`, cx, y-74, e(trunc(m.Owner, 14)))
-		}
+		fmt.Fprintf(&b, `<text x="1170" y="%d" text-anchor="end" class="sm" style="font-size:11.5px;font-weight:600;fill:%s">%s</text>`, y+9, tc, e(tag))
 	}
 	b.WriteString("</svg>")
 	return b.String()
 }
 
-// GanttSVG draws plan (light) vs actual (solid) bars for rows [from, to).
+// GanttSVG draws the schedule as due-vs-finished dumbbells: the vertical
+// tick is the planned due date, the dot is the actual finish (or today for
+// open work), and the connector shows early vs late. It covers the active
+// milestone, which is what a reader can act on.
 func GanttSVG(d *Data, from, to int) string {
 	l := Bi()
-	rows := d.Tasks
-	if to > len(rows) {
-		to = len(rows)
-	}
-	rows = rows[from:to]
-	today, _ := time.ParseInLocation("2006-01-02", d.Today, store.Zone())
-	// date range across all tasks so pages share the same axis
-	var lo, hi time.Time
-	span := func(ts string) {
-		t, ok := dateOf(ts)
-		if !ok {
-			return
+	pick := d.Tasks
+	title := l["gantt"]
+	if m := activeMilestone(d.Milestones); m != nil {
+		var own []TaskRow
+		for _, r := range d.Tasks {
+			if r.Milestone == m.ID {
+				own = append(own, r)
+			}
 		}
-		if lo.IsZero() || t.Before(lo) {
-			lo = t
-		}
-		if hi.IsZero() || t.After(hi) {
-			hi = t
+		if len(own) > 0 {
+			pick, title = own, m.ID+" · "+l["gantt"]
 		}
 	}
-	for _, r := range d.Tasks {
-		span(r.PlannedStart)
-		span(r.Due)
-		span(r.StartedAt)
-		span(r.FinishedAt)
+	var rows []TaskRow
+	for _, r := range pick {
+		if r.Due != "" || r.FinishedAt != "" || r.StartedAt != "" {
+			rows = append(rows, r)
+		}
 	}
-	span(d.Today)
-	if lo.IsZero() {
-		lo, hi = today, today
+	if len(rows) > 14 {
+		rows = rows[:14]
 	}
-	lo = lo.AddDate(0, 0, -1)
-	hi = hi.AddDate(0, 0, 2)
 	W := 1180
-	left, right := 330, 20
-	rowH := 34
-	top := 40
-	H := top + rowH*len(rows) + 30
-	if H < 200 {
-		H = 200
+	top, rowH := 46, 34
+	H := top + rowH*len(rows) + 40
+	if H < 180 {
+		H = 180
 	}
-	totalDays := hi.Sub(lo).Hours() / 24
+	left, right := 460, 40
+	today, _ := time.ParseInLocation("2006-01-02", d.Today, store.Zone())
+	lo, hi := today, today
+	for _, r := range rows {
+		for _, ts := range []string{r.Due, r.FinishedAt, r.StartedAt} {
+			t, ok := dateOf(ts)
+			if !ok {
+				continue
+			}
+			if t.Before(lo) {
+				lo = t
+			}
+			if t.After(hi) {
+				hi = t
+			}
+		}
+	}
+	lo = lo.AddDate(0, 0, -2)
+	hi = hi.AddDate(0, 0, 2)
+	if hi.Sub(lo).Hours() < 24*14 {
+		hi = lo.AddDate(0, 0, 14)
+	}
+	span := hi.Sub(lo).Hours() / 24
 	px := func(t time.Time) float64 {
-		return float64(left) + (t.Sub(lo).Hours()/24)/totalDays*float64(W-left-right)
+		return float64(left) + (t.Sub(lo).Hours()/24)/span*float64(W-left-right)
 	}
 	var b strings.Builder
-	b.WriteString(svgOpen(W, H, l["gantt"]))
-	// ticks
-	stepDays := int(math.Ceil(totalDays / 10))
-	if stepDays < 1 {
-		stepDays = 1
+	b.WriteString(svgOpen(W, H, title))
+	fmt.Fprintf(&b, `<text x="0" y="22" class="lbl" style="font-size:16px;font-weight:650">%s</text>`, e(title))
+	// axis: six evenly spaced ticks
+	for i := 0; i < 6; i++ {
+		t := lo.AddDate(0, 0, int(span)*i/5)
+		x := px(t)
+		fmt.Fprintf(&b, `<text x="%.1f" y="%d" class="sm" text-anchor="middle" style="font-size:10.5px;fill:#93A1B5">%s</text>`, x, top-8, t.Format("01-02"))
 	}
-	for t := lo; !t.After(hi); t = t.AddDate(0, 0, stepDays) {
-		xx := px(t)
-		fmt.Fprintf(&b, `<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" class="ax"/>`, xx, top-8, xx, H-20)
-		fmt.Fprintf(&b, `<text x="%.1f" y="%d" class="sm" text-anchor="middle">%s</text>`, xx, top-14, t.Format("01-02"))
-	}
-	for i, r := range rows {
-		y := top + i*rowH
-		col := statusColor[r.Status]
-		if r.Overdue {
-			col = statusColor["late"]
-		}
-		fmt.Fprintf(&b, `<circle cx="12" cy="%d" r="5" fill="%s"/>`, y+rowH/2, col)
-		fmt.Fprintf(&b, `<text x="24" y="%d" class="sm" font-weight="700">%s</text>`, y+rowH/2+5, e(r.ID))
-		fmt.Fprintf(&b, `<text x="98" y="%d" class="lbl" style="font-size:14px">%s</text>`, y+rowH/2+5, e(trunc(r.Title, 17)))
-		ps, okS := dateOf(r.PlannedStart)
-		pe, okE := dateOf(r.Due)
-		as, okAS := dateOf(r.StartedAt)
-		if okE && !okS {
-			if okAS && as.Before(pe) {
-				ps, okS = as, true
-			} else {
-				ps, okS = pe.AddDate(0, 0, -1), true
-			}
-		}
-		if okS && okE && !pe.Before(ps) {
-			x1, x2 := px(ps), px(pe.AddDate(0, 0, 1))
-			fmt.Fprintf(&b, `<rect x="%.1f" y="%d" width="%.1f" height="10" rx="5" fill="%s" opacity=".42"/>`, x1, y+6, x2-x1, col)
-		}
-		if okAS {
-			ae := today
-			if fe, ok := dateOf(r.FinishedAt); ok {
-				ae = fe
-			}
-			x1, x2 := px(as), px(ae.AddDate(0, 0, 1))
-			fmt.Fprintf(&b, `<rect x="%.1f" y="%d" width="%.1f" height="12" rx="6" fill="%s" class="grow" style="animation-delay:%dms"/>`, x1, y+18, x2-x1, col, i*40)
-		}
-		if !okS && !okAS && !okE {
-			fmt.Fprintf(&b, `<text x="%d" y="%d" class="sm">—</text>`, left+6, y+rowH/2+5)
-		}
-	}
+	fmt.Fprintf(&b, `<line x1="%d" y1="%d" x2="%d" y2="%d" class="ax"/>`, left, top-2, W-right, top-2)
 	tx := px(today)
-	fmt.Fprintf(&b, `<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 4"/>`, tx, top-8, tx, H-20)
-	fmt.Fprintf(&b, `<text x="%.1f" y="%d" class="sm" text-anchor="middle" style="fill:#ef4444;font-weight:700">%s</text>`, tx, H-4, l["today"])
+	fmt.Fprintf(&b, `<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#4F46E5" stroke-width="1.5" stroke-dasharray="4 4" opacity=".55"/>`, tx, top, tx, H-26)
+	fmt.Fprintf(&b, `<text x="%.1f" y="%d" class="sm" text-anchor="middle" style="font-size:10px;fill:#4F46E5">%s</text>`, tx, H-8, l["today"])
+	for i, r := range rows {
+		y := top + i*rowH + rowH/2
+		fin, hasFin := dateOf(r.FinishedAt)
+		due, hasDue := dateOf(r.Due)
+		doing := r.Status != "done" && r.Status != "dropped"
+		dot, hasDot := fin, hasFin
+		if !hasDot && doing {
+			dot, hasDot = today, true
+		}
+		if hasDue && hasDot {
+			x1, x2 := px(dot), px(due)
+			col := statusColor["done"]
+			if doing {
+				col = statusColor["doing"]
+			} else if r.SlipDays > 0 {
+				col = statusColor["late"]
+			}
+			fmt.Fprintf(&b, `<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="%s" stroke-width="2" opacity=".45"/>`, x1, y, x2, y, col)
+		}
+		if hasDue {
+			fmt.Fprintf(&b, `<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#5A6B85" stroke-width="2" opacity=".45"/>`, px(due), y-5, px(due), y+5)
+		}
+		if hasDot {
+			col := statusColor["done"]
+			if doing {
+				col = statusColor["doing"]
+			}
+			fmt.Fprintf(&b, `<circle cx="%.1f" cy="%d" r="4.5" fill="%s"/>`, px(dot), y, col)
+		}
+		fmt.Fprintf(&b, `<text x="10" y="%d" class="sm" style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;fill:#93A1B5">%s</text>`, y+4, e(r.ID))
+		fmt.Fprintf(&b, `<text x="70" y="%d" class="lbl" style="font-size:12.5px">%s</text>`, y+4, e(trunc(r.Title, 30)))
+		tag, tc := "", "#93A1B5"
+		switch {
+		case doing:
+			tag, tc = l["in_progress"], statusColor["doing"]
+		case !hasDue:
+			tag = l["no_due"]
+		case r.SlipDays < 0:
+			tag, tc = fmt.Sprintf("%s %d%s", l["early"], -r.SlipDays, l["d"]), statusColor["done"]
+		case r.SlipDays > 0:
+			tag, tc = fmt.Sprintf("%s %d%s", l["late"], r.SlipDays, l["d"]), statusColor["late"]
+		default:
+			tag = l["on_time"]
+		}
+		fmt.Fprintf(&b, `<text x="%d" y="%d" text-anchor="end" class="sm" style="font-size:11px;font-weight:600;fill:%s">%s</text>`, W-10, y+4, tc, e(tag))
+	}
 	// legend
-	fmt.Fprintf(&b, `<rect x="%d" y="%d" width="22" height="9" rx="4" fill="#94a3b8" opacity=".35"/><text x="%d" y="%d" class="sm">%s</text>`, 24, H-14, 52, H-5, l["plan"])
-	fmt.Fprintf(&b, `<rect x="%d" y="%d" width="22" height="10" rx="5" fill="#3b82f6"/><text x="%d" y="%d" class="sm">%s</text>`, 150, H-14, 178, H-5, l["actual_bar"])
+	fmt.Fprintf(&b, `<circle cx="8" cy="%d" r="4" fill="#4F46E5"/><text x="18" y="%d" class="sm" style="font-size:10.5px">%s</text>`, H-12, H-8, e(l["finish"]))
+	fmt.Fprintf(&b, `<line x1="150" y1="%d" x2="150" y2="%d" stroke="#5A6B85" stroke-width="2" opacity=".45"/><text x="158" y="%d" class="sm" style="font-size:10.5px">%s</text>`, H-17, H-7, H-8, e(l["due"]))
 	b.WriteString("</svg>")
 	return b.String()
 }
@@ -306,13 +299,13 @@ func BurnSVG(d *Data) string {
 	}
 	// scope area + done area
 	area := path(func(p Point) float64 { return float64(p.Scope) }) + fmt.Sprintf("L%.1f %.1f L%.1f %.1f Z", px(n-1), py(0), px(0), py(0))
-	fmt.Fprintf(&b, `<path d="%s" fill="#94a3b8" opacity=".12"/>`, area)
-	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5"/>`, path(func(p Point) float64 { return p.Ideal }))
+	fmt.Fprintf(&b, `<path d="%s" fill="#94A3B8" opacity=".10"/>`, area)
+	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="6 5"/>`, path(func(p Point) float64 { return p.Ideal }))
 	rem := path(func(p Point) float64 { return float64(p.Remaining) })
-	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="draw"/>`, rem)
-	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#10b981" stroke-width="3" stroke-linejoin="round" class="draw"/>`, path(func(p Point) float64 { return float64(p.Done) }))
+	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#4F46E5" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" class="draw"/>`, rem)
+	fmt.Fprintf(&b, `<path d="%s" fill="none" stroke="#0E9F6E" stroke-width="3" stroke-linejoin="round" class="draw"/>`, path(func(p Point) float64 { return float64(p.Done) }))
 	last := pts[n-1]
-	fmt.Fprintf(&b, `<circle cx="%.1f" cy="%.1f" r="6" fill="#3b82f6"/>`, px(n-1), py(float64(last.Remaining)))
+	fmt.Fprintf(&b, `<circle cx="%.1f" cy="%.1f" r="6" fill="#4F46E5"/>`, px(n-1), py(float64(last.Remaining)))
 	lg := []struct{ c, t, dash string }{{"#3b82f6", l["remaining"], ""}, {"#10b981", l["done"], ""}, {"#94a3b8", l["ideal"], ` stroke-dasharray="6 5"`}}
 	for i, g := range lg {
 		x := left + 10 + i*170
@@ -396,10 +389,10 @@ func PeopleSVG(d *Data) string {
 			fmt.Fprintf(&b, `<text x="0" y="%d" class="sm" font-weight="700" style="text-transform:uppercase;letter-spacing:.08em">%s</text>`, y+10, l[kind])
 			y += 22
 		}
-		col := "#3b82f6"
+		col := "#4F46E5"
 		icon := "●"
 		if c.Kind == "agent" {
-			col = "#8b5cf6"
+			col = "#7C3AED"
 			icon = "◆"
 		}
 		fmt.Fprintf(&b, `<text x="0" y="%d" class="lbl"><tspan style="fill:%s">%s</tspan> %s</text>`, y+20, col, icon, e(trunc(c.Name, 20)))
@@ -417,7 +410,7 @@ func PeopleSVG(d *Data) string {
 	return b.String()
 }
 
-var agentPalette = []string{"#8b5cf6", "#06b6d4", "#f59e0b", "#ec4899", "#10b981", "#3b82f6", "#ef4444"}
+var agentPalette = []string{"#4F46E5", "#0EA5E9", "#C2410C", "#DB2777", "#0E9F6E", "#2563EB", "#DC2626"}
 
 // AgentColors assigns stable colors to agents in order of usage.
 func AgentColors(t *TokenStats) map[string]string {

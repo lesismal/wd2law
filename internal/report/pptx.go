@@ -52,13 +52,13 @@ const (
 
 // deck colors (hex, no #)
 const (
-	cInk    = "1F2937"
-	cMuted  = "6B7280"
-	cAccent = "2563EB"
-	cOk     = "16A34A"
+	cInk    = "0E1729"
+	cMuted  = "5A6B85"
+	cAccent = "4F46E5"
+	cOk     = "0E9F6E"
 	cWarn   = "DC2626"
-	cTrack  = "E5E7EB"
-	cLine   = "D1D5DB"
+	cTrack  = "EEF1F6"
+	cLine   = "E5E9F0"
 )
 
 type slide struct{ shapes []string }

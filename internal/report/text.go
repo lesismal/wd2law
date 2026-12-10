@@ -15,7 +15,14 @@ type Labels map[string]string
 
 var labels = map[string]Labels{
 	"en": {
-		"progress": "Progress", "milestones": "Milestones", "tasks": "Tasks", "done": "done", "doing": "doing",
+		"progress": "Progress", "milestones": "Milestones", "team_spend": "Team & spend", "exec_summary": "Executive summary", "what_changed": "What changed", "next": "Next",
+		"current_ms": "Current milestone", "delivery": "Delivery", "watch": "Risks", "milestone": "Milestone",
+		"progress_col": "Progress", "delivery_col": "Delivery", "slip_col": "Slip", "task": "Task", "date": "Date",
+		"no_due": "No due date", "in_progress": "In progress", "on_time": "On time", "contributors": "Contributors",
+		"kind": "Kind", "recent_sessions": "Recent sessions", "token_mix": "Token mix", "token_total": "Tokens",
+		"conclusion": "Takeaway", "action": "Action", "overall": "Overall", "full_period": "Full period",
+		"remaining_tasks": "Remaining", "scope": "scope", "human_kind": "Human", "agent_kind": "Agent",
+		"overdue_blocked": "Overdue / blocked", "in_flight": "In flight", "open_tasks": "open", "close_hint": "Confirm acceptance before closing", "no_done": "No completed tasks yet", "tasks": "Tasks", "done": "done", "doing": "doing",
 		"review": "review", "todo": "todo", "blocked": "blocked", "dropped": "dropped", "overdue": "overdue",
 		"planned": "planned", "active": "active", "people": "Contributors", "sessions": "Open sessions",
 		"id": "ID", "title": "Title", "status": "Status", "owner": "Owner", "due": "Due", "start": "Start",
@@ -34,7 +41,14 @@ var labels = map[string]Labels{
 		"compare": "Period comparison", "created": "tasks added",
 	},
 	"zh": {
-		"progress": "进度", "milestones": "里程碑", "tasks": "任务", "done": "已完成", "doing": "进行中",
+		"progress": "进度", "milestones": "里程碑", "team_spend": "团队与投入", "exec_summary": "执行摘要", "what_changed": "本期结论", "next": "接下来",
+		"current_ms": "当前里程碑", "delivery": "交付明细", "watch": "风险与关注", "milestone": "里程碑",
+		"progress_col": "进度", "delivery_col": "交付", "slip_col": "偏差", "task": "任务", "date": "日期",
+		"no_due": "无截止", "in_progress": "进行中", "on_time": "按时", "contributors": "参与成员",
+		"kind": "类型", "recent_sessions": "最近会话", "token_mix": "Token 结构", "token_total": "Token 总量",
+		"conclusion": "结论", "action": "动作", "overall": "整体完成度", "full_period": "全周期",
+		"remaining_tasks": "剩余任务", "scope": "范围", "human_kind": "人", "agent_kind": "Agent",
+		"overdue_blocked": "延期与阻塞", "in_flight": "在途", "open_tasks": "未完成", "close_hint": "关闭前确认验收标准", "no_done": "本期无已完成任务", "tasks": "任务", "done": "已完成", "doing": "进行中",
 		"review": "待审核", "todo": "未开始", "blocked": "阻塞", "dropped": "已取消", "overdue": "已延期",
 		"planned": "计划中", "active": "进行中", "people": "成员贡献", "sessions": "进行中的 session",
 		"id": "编号", "title": "名称", "status": "状态", "owner": "负责人", "due": "截止", "start": "开始",

@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>wd2law · 进度报告（设计稿 v2）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0E1729;--muted:#5A6B85;--faint:#93A1B5;
+  --bg:#F7F8FA;--surface:#FFFFFF;--line:#E5E9F0;--soft:#F0F3F8;
+  --accent:#4F46E5;--accent-deep:#4338CA;--accent-soft:#ECEFFE;
+  --done:#0E9F6E;--done-soft:#E6F7F0;
+  --doing:#2563EB;--doing-soft:#EAF1FE;
+  --review:#7C3AED;--review-soft:#F2ECFE;
+  --todo:#64748B;--todo-soft:#EEF2F7;
+  --blocked:#C2410C;--blocked-soft:#FFF3EA;
+  --late:#DC2626;--late-soft:#FDECEC;
+  --radius:14px;
+}
+:root.dark{
+  --ink:#E9EEF7;--muted:#9AA8BE;--faint:#6D7C95;
+  --bg:#0B1220;--surface:#121C2E;--line:#1F2B42;--soft:#172238;
+  --accent:#818CF8;--accent-deep:#A5B4FC;--accent-soft:#1D2547;
+  --done:#34D399;--done-soft:#0E2E25;
+  --doing:#60A5FA;--doing-soft:#0F2440;
+  --review:#A78BFA;--review-soft:#231A3D;
+  --todo:#94A3B8;--todo-soft:#1B2639;
+  --blocked:#FB923C;--blocked-soft:#33200F;
+  --late:#F87171;--late-soft:#3A1616;
+}
+html,body{height:100%}
+body{background:#0D1117;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#stage{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden}
+.slide{position:absolute;width:1280px;height:720px;background:var(--bg);color:var(--ink);opacity:0;visibility:hidden;transition:opacity .3s ease;overflow:hidden}
+.slide.on{opacity:1;visibility:visible}
+.pad{position:absolute;inset:0;padding:44px 64px 56px;display:flex;flex-direction:column}
+.kicker{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:650;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-deep)}
+.kicker:before{content:"";width:16px;height:2px;border-radius:1px;background:var(--accent)}
+.title{font-size:38px;line-height:1.18;font-weight:650;letter-spacing:-.022em;margin-top:14px}
+.lede{margin-top:9px;font-size:16px;line-height:1.45;color:var(--muted);max-width:920px;font-weight:400}
+.head{flex:none}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:20px}
+.foot{position:absolute;left:64px;right:64px;bottom:18px;height:26px;padding-top:9px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;font-size:10.5px;color:var(--faint);letter-spacing:.02em}
+.foot .pg{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;flex:none}
+.stat{padding:15px 22px 14px;border-left:1px solid var(--line);min-width:0}
+.stat:first-child{border-left:none}
+.stat b{display:block;font-size:32px;line-height:1.1;font-weight:650;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat .lab{display:block;margin-top:6px;font-size:11.5px;color:var(--muted);font-weight:500;white-space:nowrap}
+.stat .lab em{font-style:normal;color:var(--faint);font-size:9px;letter-spacing:.08em;text-transform:uppercase;margin-left:7px;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
+.card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-h h3{font-size:10.5px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.card-h .note{font-size:10.5px;color:var(--faint)}
+.tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.tbl th{text-align:left;font-size:9.5px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:0 10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th em{font-style:normal;font-size:8.5px;letter-spacing:.06em;color:var(--faint);opacity:.75;margin-left:5px;font-weight:600}
+.tbl td{padding:0 10px;height:42px;border-bottom:1px solid var(--soft);font-size:13.5px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl tr:last-child td{border-bottom:none}
+.mono{font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,monospace;font-size:11.5px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:5px;font-size:10.5px;font-weight:600;background:var(--todo-soft);color:var(--todo);white-space:nowrap}
+.chip i{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+.chip.done{background:var(--done-soft);color:var(--done)}
+.chip.doing{background:var(--doing-soft);color:var(--doing)}
+.chip.review{background:var(--review-soft);color:var(--review)}
+.chip.blocked{background:var(--blocked-soft);color:var(--blocked)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.prog{display:flex;align-items:center;gap:10px}
+.prog .track{width:92px;height:5px;border-radius:3px;background:var(--soft);overflow:hidden;flex:none}
+.prog .track i{display:block;height:100%;border-radius:3px;background:var(--done)}
+.prog .track i.active{background:var(--accent)}
+.prog .val{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog .val b{color:var(--ink);font-weight:650}
+.early{color:var(--done);font-weight:600}
+.late{color:var(--late);font-weight:600}
+.mut{color:var(--faint)}
+.small{font-size:11px}
+.sm{font-size:12px}
+/* cover */
+.cover{background:radial-gradient(1100px 620px at 88% -15%,#1B2A55 0%,#0A101D 58%);color:#F5F8FD;--line:#22304C;--soft:#141E33}
+.cover .pad{padding:38px 64px 0}
+.cover-top{display:flex;justify-content:space-between;align-items:center;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.09)}
+.cover .brand{font-size:13.5px;letter-spacing:.2em;font-weight:650;color:#C7D2FE}
+.cover .date{font-size:11px;color:#8FA0BD;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.cover-main{flex:1;display:flex;align-items:center;justify-content:space-between;gap:40px;min-height:0}
+.cover-kicker{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#A5B4FC;font-weight:600;display:flex;align-items:center;gap:10px}
+.cover-kicker:before{content:"";width:18px;height:2px;background:#6366F1;border-radius:1px}
+.cover h1{font-size:94px;line-height:1;letter-spacing:-.045em;font-weight:680;margin:20px 0 16px;color:#F8FAFC}
+.cover h1 .dot{color:#818CF8}
+.cover-sub{font-size:20px;color:#B6C2D8;letter-spacing:.01em}
+.cover-meta{display:flex;gap:10px;align-items:center;margin-top:24px;font-size:11.5px;color:#8FA0BD}
+.cover-meta .pill{padding:5px 10px;border:1px solid rgba(255,255,255,.16);border-radius:6px;color:#C7D2FE;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+.cover-stats{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid rgba(255,255,255,.09);padding:16px 0 20px;margin-top:8px}
+.cover-stat{padding:0 26px;border-left:1px solid rgba(255,255,255,.07)}
+.cover-stat:first-child{padding-left:0;border-left:none}
+.cover-stat b{display:block;font-size:29px;font-weight:650;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.cover-stat span{display:block;margin-top:5px;font-size:10.5px;color:#8FA0BD;letter-spacing:.02em}
+.cover-stat em{font-style:normal;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#66799A;margin-left:7px}
+.ring-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.ring-cap{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8FA0BD}
+/* summary */
+.sum-grid{flex:1;display:grid;grid-template-columns:1.32fr 1fr;gap:20px;min-height:0}
+.concl-item{display:flex;gap:16px;padding:14px 0;border-top:1px solid var(--soft)}
+.concl-item:first-of-type{border-top:none;padding-top:4px}
+.cnum{font-size:10.5px;color:var(--accent);font-weight:700;width:20px;flex:none;padding-top:4px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.concl-item h4{font-size:15.5px;font-weight:600;line-height:1.42;letter-spacing:-.01em}
+.concl-item p{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+.next-row{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--soft)}
+.next-row:first-of-type{border-top:none;padding-top:2px}
+.next-row .date{font-size:10.5px;color:var(--accent-deep);font-weight:650;width:48px;flex:none;padding-top:2px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.next-row .tx{font-size:13px;line-height:1.4;font-weight:550}
+.next-row .tx span{display:block;margin-top:3px;font-size:10.5px;color:var(--faint);font-weight:400}
+.spark{margin-top:auto;padding-top:12px;border-top:1px solid var(--soft)}
+.spark-x{display:flex;justify-content:space-between;font-size:9px;color:var(--faint);margin-top:1px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.release{margin-top:auto;display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:10px;background:var(--soft);font-size:11px;color:var(--muted)}
+.release .tag{font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,monospace;font-size:10.5px;font-weight:650;color:var(--done);background:var(--done-soft);padding:4px 8px;border-radius:6px;letter-spacing:.02em}
+.release b{color:var(--ink);font-weight:600;font-size:11.5px}
+.spark-h{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;color:var(--faint);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+.spark-h b{font-size:20px;color:var(--ink);letter-spacing:-.02em;font-weight:650;text-transform:none;letter-spacing:0}
+/* milestones */
+.ms-card{flex:1;padding:8px 18px 4px;display:flex;flex-direction:column;min-height:0}
+.ms-tbl{table-layout:fixed;width:100%;border-collapse:collapse}
+.ms-tbl th{text-align:left;font-size:9.5px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:8px 10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ms-tbl th em{font-style:normal;font-size:8.5px;opacity:.75;margin-left:5px;font-weight:600}
+.ms-tbl td{padding:0 10px;height:44px;border-bottom:1px solid var(--soft);font-size:13px;vertical-align:middle}
+.ms-tbl tr:last-child td{border-bottom:none}
+.ms-name{display:flex;align-items:center;gap:10px;min-width:0}
+.ms-name .id{font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,monospace;font-size:11px;color:var(--faint);width:28px;flex:none}
+.ms-name .nm{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-name .state{margin-left:auto}
+/* schedule */
+.chips-line{display:flex;gap:22px;align-items:center;font-size:11.5px;color:var(--muted);margin-top:12px}
+.chips-line b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.chips-line .sep{width:1px;height:12px;background:var(--line)}
+.gantt{flex:1;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 20px 4px;min-height:0}
+.g-head{display:grid;grid-template-columns:282px 1fr 88px;align-items:end;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.g-axis{position:relative;height:14px}
+.g-axis span{position:absolute;transform:translateX(-50%);font-size:9.5px;letter-spacing:.03em;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.g-head .r{text-align:right}
+.g-rows{flex:1;display:flex;flex-direction:column;min-height:0}
+.g-row{display:grid;grid-template-columns:282px 1fr 88px;align-items:center;flex:1;min-height:40px;border-bottom:1px solid var(--soft);position:relative}
+.g-row:last-child{border-bottom:none}
+.g-label{display:flex;align-items:center;gap:9px;padding-right:16px;min-width:0}
+.g-label .id{font-family:"SF Mono",SFMono-Regular,ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--faint);width:46px;flex:none}
+.g-label .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.g-track{position:relative;height:100%}
+.g-today{position:absolute;top:0;bottom:0;width:1px;background:var(--accent);opacity:.45}
+.g-due{position:absolute;top:50%;width:2px;height:11px;transform:translate(-50%,-50%);background:var(--muted);opacity:.45;border-radius:1px}
+.g-fin{position:absolute;top:50%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:var(--accent);box-shadow:0 0 0 3px var(--surface)}
+.g-fin.doing{background:var(--doing)}
+.g-line{position:absolute;top:50%;height:2px;transform:translateY(-50%);border-radius:1px;background:var(--soft)}
+.g-slip{text-align:right;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;gap:20px;align-items:center;margin-top:9px;font-size:10px;color:var(--faint);letter-spacing:.02em}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend .k{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.legend .k.due{width:2px;height:9px;border-radius:1px;background:var(--muted);opacity:.45}
+.legend .k.line{width:18px;height:2px;border-radius:1px;background:var(--done);opacity:.45}
+.legend .k.today{width:1px;height:11px;border-radius:0;background:var(--accent);opacity:.55}
+.sub-h{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:650;margin:14px 0 2px}
+.sess{display:flex;gap:9px;padding:9px 0;border-top:1px solid var(--soft);align-items:flex-start}
+.sess .sdot{width:6px;height:6px;border-radius:50%;background:var(--doing);margin-top:5px;flex:none}
+.sess b{display:block;font-size:11.5px;font-weight:550;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
+.sess span{display:block;font-size:9.5px;color:var(--faint);margin-top:2px}
+.daily{display:flex;gap:10px;align-items:flex-end;height:74px;padding-top:2px}
+.dcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%}
+.dcol b{font-size:9px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;margin-top:auto}
+.dcol .db{width:100%;max-width:70px;border-radius:4px 4px 2px 2px;background:var(--accent);opacity:.85}
+.dcol em{font-style:normal;font-size:9px;color:var(--faint);letter-spacing:.02em}
+.stack{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+/* delivery */
+.del-card{flex:1;padding:6px 18px 10px;display:flex;flex-direction:column;min-height:0}
+.del-card .tbl td{height:38px}
+.del-note{margin-top:auto;padding-top:8px;border-top:1px solid var(--soft);font-size:10px;color:var(--faint);display:flex;justify-content:space-between}
+/* team */
+.team-card{flex:1.18;display:flex;flex-direction:column;min-height:0}
+.tok-card{flex:1;display:flex;flex-direction:column;min-height:0}
+.tok-group{margin-bottom:12px}
+.tok-group:last-child{margin-bottom:0}
+.tok-title{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:650;margin-bottom:6px}
+.tok-row{display:grid;grid-template-columns:104px 1fr 74px;gap:10px;align-items:center;margin:6px 0;font-size:11.5px}
+.tok-row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.tok-row .bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.tok-row .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.tok-row .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tok-row .v b{color:var(--ink);font-weight:650}
+/* watch */
+.watch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px;flex:1;min-height:0;align-content:center}
+.watch-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;min-height:0;align-self:stretch}
+.wbadge{width:24px;height:24px;border-radius:7px;background:var(--blocked-soft);color:var(--blocked);display:grid;place-items:center;font-size:10px;font-weight:700;flex:none;margin-bottom:14px}
+.watch-card h4{font-size:15px;font-weight:600;line-height:1.4;letter-spacing:-.01em}
+.watch-card p{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.55}
+.wact{margin-top:12px;padding:9px 11px;border-radius:8px;background:var(--soft);font-size:10.5px;color:var(--muted);line-height:1.45}
+.wmeta{margin-top:14px;padding-top:11px;border-top:1px solid var(--soft);display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--faint)}
+.close-band{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:15px 20px;margin-top:18px;flex:none}
+.close-band b{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-deep);white-space:nowrap}
+.close-band span{font-size:12.5px;line-height:1.45}
+.close-band .r{margin-left:auto;font-size:10px;color:var(--faint);white-space:nowrap}
+.nx-row{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--soft)}
+.nx-row:first-of-type{border-top:none;padding-top:2px}
+.nx-date{width:52px;flex:none;font-size:10.5px;font-weight:650;color:var(--accent-deep);padding-top:2px;font-variant-numeric:tabular-nums}
+.nx-date span{display:block;font-size:9px;color:var(--faint);font-weight:500;letter-spacing:.06em;margin-top:2px}
+.nx-tx{font-size:13px;font-weight:550;line-height:1.4}
+.nx-tx span{display:block;font-size:10.5px;color:var(--faint);margin-top:3px;font-weight:400}
+#nav{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.05);z-index:9}
+#nav>div{height:100%;background:#4F46E5;transition:width .3s ease}
+#hint{position:fixed;right:14px;top:12px;font-size:11px;color:#64748B;opacity:.65;z-index:9;letter-spacing:.1em;transition:opacity .8s}
+#hint.off{opacity:0}
+@media (prefers-reduced-motion:reduce){.slide{transition:none}}
+@media print{@page{size:1280px 720px;margin:0}html,body{background:#fff}#stage{position:static;display:block}
+.slide{position:relative;opacity:1!important;visibility:visible!important;transform:none!important;page-break-after:always;break-after:page}
+#nav,#hint{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head>
+<body><div id="stage" class="light"><section class="slide cover on">
+<div class="pad">
+  <div class="cover-top"><span class="brand">wd2law</span><span class="date">2026-12-10</span></div>
+  <div class="cover-main">
+    <div>
+      <div class="cover-kicker">进度报告 Progress report</div>
+      <h1>wd2law<span class="dot">.</span></h1>
+      <p class="cover-sub">从规格到 v1.6.0 的交付进度</p>
+      <div class="cover-meta"><span class="pill">全周期</span><span>2026-12-05 → 2026-12-10</span><span style="opacity:.5">·</span><span>55 项任务 · 10 个里程碑</span></div>
+    </div>
+    <div class="ring-wrap"><svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
+<circle cx="100.0" cy="100.0" r="91.5" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="13"/>
+<circle cx="100.0" cy="100.0" r="91.5" fill="none" stroke="#818CF8" stroke-width="13" stroke-linecap="round"
+ stroke-dasharray="564.6 574.9" transform="rotate(-90 100.0 100.0)"/>
+<text x="100.0" y="96.0" text-anchor="middle" fill="#F8FAFC" font-size="44" font-weight="650" letter-spacing="-1">98%</text>
+<text x="100.0" y="122.0" text-anchor="middle" fill="#8FA0BD" font-size="11" letter-spacing="1">已完成 54 / 55</text>
+</svg><div class="ring-cap">整体完成度 overall</div></div>
+  </div>
+  <div class="cover-stats">
+    <div class="cover-stat"><b>10</b><span>里程碑<em>milestones</em></span></div>
+    <div class="cover-stat"><b>55</b><span>任务<em>tasks</em></span></div>
+    <div class="cover-stat"><b>54</b><span>已完成<em>done</em></span></div>
+    <div class="cover-stat"><b>26</b><span>决策记录<em>decisions</em></span></div>
+  </div>
+</div>
+</section><section class="slide"><div class="pad"><div class="head"><div class="kicker">执行摘要 Executive summary</div><h1 class="title">整体完成 98%，v1.6.0 已交付，M5 只剩手测</h1><p class="lede">54 of 55 tasks are done, v1.6.0 shipped on 2026-12-10, and M5 is one manual test away from closing.</p></div><div class="body"><div class="stats">
+      <div class="stat"><b>98%</b><span class="lab">完成率 <em>completion</em></span></div>
+      <div class="stat"><b>54</b><span class="lab">完成任务 <em>tasks done</em></span></div>
+      <div class="stat"><b>9 / 10</b><span class="lab">里程碑交付 <em>milestones</em></span></div>
+      <div class="stat"><b>0</b><span class="lab">延期与阻塞 <em>overdue / blocked</em></span></div>
+    </div>
+    <div class="sum-grid" style="margin-top:18px">
+      <div class="card" style="display:flex;flex-direction:column">
+        <div class="card-h"><h3>本期结论 What changed</h3></div><div class="concl-item"><div class="cnum">01</div><div><h4>54 / 55 项任务完成，整体进度 98%，无延期、无阻塞。</h4><p>54 of 55 tasks complete (98%); nothing overdue or blocked.</p></div></div><div class="concl-item"><div class="cnum">02</div><div><h4>10 个里程碑交付 9 个，M5 完成 7 / 8；剩余 M5-T04 真实 agent 手测。</h4><p>9 of 10 milestones shipped; M5 is 7 / 8, with M5-T04 manual testing still open.</p></div></div><div class="concl-item"><div class="cnum">03</div><div><h4>M6–M9 于 12-05 至 12-10 集中交付，4 个里程碑均提前完成。</h4><p>M6–M9 landed between 12-05 and 12-10; all four finished ahead of plan.</p></div></div><div class="concl-item"><div class="cnum">04</div><div><h4>26 条决策已记录，覆盖流程、hooks、team 与报告。</h4><p>26 decisions are on record, covering process, hooks, teams and reporting.</p></div></div>
+        <div class="release"><span class="tag">v1.6.0</span><b>2026-12-10 发布</b><span>CI 通过 · 6 个平台产物 + SHA256SUMS</span></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column"><div class="card-h"><h3>接下来 Next</h3></div><div class="next-row"><div class="date">12-15</div><div class="tx">完成 M5-T04：Codex / Gemini / Hermes 手测<span>进行中 · @lesismal · 截止 12-15</span></div></div><div class="next-row"><div class="date">12-31</div><div class="tx">关闭 M5，归档工作区收尾<span>里程碑截止 12-31 · 剩余 1 项</span></div></div><div class="next-row"><div class="date">下一轮</div><div class="tx">规划 v1.7：范围、里程碑与排期<span>M0–M9 已全部交付，待定</span></div></div>
+        <div class="spark"><div class="spark-h"><span>剩余任务 Remaining</span><b>1</b></div><svg viewBox="0 0 300 64" width="100%" height="64" preserveAspectRatio="none" aria-hidden="true">
+<path d="M3.0,60 L3.0,20.6 L61.8,16.4 L120.6,16.4 L179.4,16.4 L238.2,53.8 L297.0,53.8 L297.0,60 Z" fill="var(--accent-soft)"/>
+<polyline points="3.0,20.6 61.8,16.4 120.6,16.4 179.4,16.4 238.2,53.8 297.0,53.8" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+<circle cx="297.0" cy="53.8" r="3.5" fill="var(--accent)"/>
+</svg>
+          <div class="spark-x"><span>12-05</span><span>范围 47 → 55</span><span>12-10</span></div>
+        </div>
+      </div>
+    </div></div></div><div class="foot"><span>wd2law · 进度报告 · 2026-12-10 · lesismal</span><span class="pg">02 / 07</span></div></section><section class="slide"><div class="pad"><div class="head"><div class="kicker">里程碑 Milestones</div><h1 class="title">9 / 10 个里程碑已交付，累计提前 83 天</h1><p class="lede">Nine milestones shipped ahead of plan; M5 is at 88% with one task in progress.</p></div><div class="body"><div class="card ms-card">
+      <table class="ms-tbl">
+        <colgroup><col style="width:auto"><col style="width:250px"><col style="width:150px"><col style="width:110px"></colgroup>
+        <tr><th>里程碑 <em>milestone</em></th><th>进度 <em>progress</em></th><th>交付 <em>delivery</em></th><th>偏差 <em>slip</em></th></tr>
+        <tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M0</span><span class="nm">规格与骨架</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 3/3</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="mut">按时</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M1</span><span class="nm">初始化与规则</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 4/4</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="mut">按时</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M2</span><span class="nm">Session 生命周期</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 5/5</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="mut">按时</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M3</span><span class="nm">规划与进度</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 5/5</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="mut">按时</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M4</span><span class="nm">安装器与多 agent</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 5/5</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="mut">按时</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--accent)"></span><span class="id">M5</span><span class="nm">全局与多仓库工作区</span></div></td>
+      <td><div class="prog"><span class="track"><i class="active" style="width:88%;background:var(--accent)"></i></span><span class="val"><b>88%</b> · 7/8</span></div></td>
+      <td class="small" style="color:var(--muted)">截止 2026-12-31</td>
+      <td class="small"><span style="color:var(--accent);font-weight:600">进行中</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M6</span><span class="nm">治理与长期维护</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 10/10</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-10</td>
+      <td class="small"><span class="early">提前 52 天</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M7</span><span class="nm">Token 用量统计</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 5/5</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="early">提前 7 天</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M8</span><span class="nm">流程落地与协作</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 7/7</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-05</td>
+      <td class="small"><span class="early">提前 14 天</span></td>
+    </tr><tr>
+      <td><div class="ms-name"><span class="dot" style="background:var(--done)"></span><span class="id">M9</span><span class="nm">团队自动组建</span></div></td>
+      <td><div class="prog"><span class="track"><i class="" style="width:100%;background:var(--done)"></i></span><span class="val"><b>100%</b> · 3/3</span></div></td>
+      <td class="small" style="color:var(--muted)">完成 12-10</td>
+      <td class="small"><span class="early">提前 10 天</span></td>
+    </tr>
+      </table>
+    </div></div></div><div class="foot"><span>wd2law · 进度报告 · 2026-12-10 · lesismal</span><span class="pg">03 / 07</span></div></section><section class="slide"><div class="pad"><div class="head"><div class="kicker">当前里程碑 Current milestone</div><h1 class="title">M5 完成 7 / 8，手测是唯一在途任务</h1><p class="lede">M5 has 7 of 8 tasks done; M5-T04 is in progress and due 2026-12-15. Bars compare due dates with actual completion.</p></div><div class="body"><div class="chips-line"><span><b>8</b> 项任务</span><span class="sep"></span><span><b>7</b> 完成</span><span class="sep"></span><span><b>88%</b> 进度</span><span class="sep"></span><span>截止 <b>2026-12-31</b></span></div>
+    <div class="gantt" style="margin-top:16px">
+      <div class="g-head"><span>任务 <em style="font-style:normal;opacity:.7">task</em></span><div class="g-axis"><span style="left:0.00%">12-01</span><span style="left:20.00%">12-08</span><span style="left:40.00%">12-15</span><span style="left:60.00%">12-22</span><span style="left:80.00%">12-29</span><span style="left:100.00%">01-05</span></div><span class="r">偏差</span></div>
+      <div class="g-rows"><div class="g-row">
+      <div class="g-label"><span class="id">M5-T01</span><span class="nm">全局项目注册表与 status/report --all</span></div>
+      <div class="g-track"><span class="g-fin " style="left:11.43%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">无截止</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T02</span><span class="nm">workspace.yaml 与跨仓库 roadmap</span></div>
+      <div class="g-track"><span class="g-line" style="left:22.86%;width:31.43%;background:var(--done);opacity:.35"></span><span class="g-due" style="left:54.29%"></span><span class="g-fin " style="left:22.86%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">提前 11 天</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T03</span><span class="nm">跨仓库任务引用 repo:M1-T03</span></div>
+      <div class="g-track"><span class="g-line" style="left:22.86%;width:42.86%;background:var(--done);opacity:.35"></span><span class="g-due" style="left:65.71%"></span><span class="g-fin " style="left:22.86%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">提前 15 天</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T04</span><span class="nm">在真实 Codex/Gemini/Hermes 中手测核心…</span></div>
+      <div class="g-track"><span class="g-line" style="left:25.71%;width:14.29%;background:var(--doing);opacity:.35"></span><span class="g-due" style="left:40.00%"></span><span class="g-fin doing" style="left:25.71%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">进行中</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T05</span><span class="nm">projects 表格与 DeepSeek Harness 支持</span></div>
+      <div class="g-track"><span class="g-fin " style="left:11.43%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">无截止</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T06</span><span class="nm">team/loop 跨仓库依赖自动接续</span></div>
+      <div class="g-track"><span class="g-line" style="left:22.86%;width:51.43%;background:var(--done);opacity:.35"></span><span class="g-due" style="left:74.29%"></span><span class="g-fin " style="left:22.86%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">提前 18 天</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T07</span><span class="nm">team 范围按里程碑自动补充新任务</span></div>
+      <div class="g-track"><span class="g-line" style="left:22.86%;width:51.43%;background:var(--done);opacity:.35"></span><span class="g-due" style="left:74.29%"></span><span class="g-fin " style="left:22.86%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">提前 18 天</div>
+    </div><div class="g-row">
+      <div class="g-label"><span class="id">M5-T08</span><span class="nm">工作区级 loop：跨仓库自动起团队</span></div>
+      <div class="g-track"><span class="g-fin " style="left:22.86%"></span><span class="g-today" style="left:25.71%"></span></div>
+      <div class="g-slip">无截止</div>
+    </div></div>
+    </div>
+    <div class="legend"><span><i class="k"></i>实际完成</span><span><i class="k due"></i>计划截止</span><span><i class="k line"></i>提前交付</span><span><i class="k today"></i>今天 12-10</span><span style="margin-left:auto">2026-12 · M5</span></div></div></div><div class="foot"><span>wd2law · 进度报告 · 2026-12-10 · lesismal</span><span class="pg">04 / 07</span></div></section><section class="slide"><div class="pad"><div class="head"><div class="kicker">交付明细 Delivery</div><h1 class="title">本期完成 54 项，最近交付集中在 12-09 与 12-10</h1><p class="lede">54 tasks completed in this period. The table lists the one open task and the 10 most recent completions.</p></div><div class="body"><div class="card del-card">
+      <table class="tbl">
+        <colgroup><col style="width:82px"><col><col style="width:96px"><col style="width:88px"><col style="width:104px"><col style="width:72px"><col style="width:74px"></colgroup>
+        <tr><th>编号 <em>id</em></th><th>任务 <em>task</em></th><th>状态 <em>status</em></th><th>负责人 <em>owner</em></th><th>完成 / 截止 <em>date</em></th><th>偏差 <em>slip</em></th><th style="text-align:right">Token</th></tr>
+        <tr>
+      <td class="mono" style="color:var(--faint)">M5-T04</td>
+      <td>在真实 Codex/Gemini/Hermes 中手测核心流程</td>
+      <td><span class="chip doing"><i></i>进行中</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--muted)">截止 12-15</td>
+      <td class="small"><span class="mut">—</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">100K</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M9-T03</td>
+      <td>发布 v1.6.0（team staff）</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-10</td>
+      <td class="small"><span class="mut">0</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">2.3M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M9-T02</td>
+      <td>无参数 /wd2law-team：board 与技能提示指向 team staff</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-10</td>
+      <td class="small"><span class="mut">0</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">1.1M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M9-T01</td>
+      <td>team staff：主管按任务自动组建成员（spawn 启动）</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-10</td>
+      <td class="small"><span class="early">−8 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">7.5M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T10</td>
+      <td>token 审计：install/doctor 的逐文件输出改为分组汇总</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-10</td>
+      <td class="small"><span class="early">−5 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">7.7M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T06</td>
+      <td>发布二进制与文档站</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-09</td>
+      <td class="small"><span class="early">−53 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">1.1M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T04</td>
+      <td>定时周报/月报与报告对比</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-09</td>
+      <td class="small"><span class="early">−47 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">6.9M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T03</td>
+      <td>PPTX 原生导出</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-09</td>
+      <td class="small"><span class="early">−42 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">693K</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T05</td>
+      <td>核实 T3 Code 与 DeepSeek harness 接入</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-09</td>
+      <td class="small"><span class="early">−6 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">6.5M</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T02</td>
+      <td>数据格式迁移工具</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-09</td>
+      <td class="small"><span class="early">−37 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">900K</td>
+    </tr><tr>
+      <td class="mono" style="color:var(--faint)">M6-T01</td>
+      <td>retro 复盘与规则演进</td>
+      <td><span class="chip done"><i></i>已完成</span></td>
+      <td>lesismal</td>
+      <td class="small" style="color:var(--ink)">12-09</td>
+      <td class="small"><span class="early">−32 天</span></td>
+      <td class="mono" style="text-align:right;color:var(--muted)">9.9M</td>
+    </tr>
+      </table>
+      <div class="del-note"><span>显示进行中 1 项与最近完成 10 项</span><span>完整 55 项见 tasks.csv</span></div>
+    </div></div></div><div class="foot"><span>wd2law · 进度报告 · 2026-12-10 · lesismal</span><span class="pg">05 / 07</span></div></section><section class="slide"><div class="pad"><div class="head"><div class="kicker">团队与投入 Team & spend</div><h1 class="title">1 人 + 2 个 agent，259.7M token 完成 54 项</h1><p class="lede">Two agents produced 61% / 39% of the usage; 99% of input tokens were cache reads, at 1,317 model calls.</p></div><div class="body"><div class="stats">
+      <div class="stat"><b>259.7M</b><span class="lab">Token 总量 <em>tokens</em></span></div>
+      <div class="stat"><b>1.1M</b><span class="lab">输出 <em>output</em></span></div>
+      <div class="stat"><b>99%</b><span class="lab">缓存命中 <em>cache share</em></span></div>
+      <div class="stat"><b>1,317</b><span class="lab">模型调用 <em>calls</em></span></div>
+    </div>
+    <div style="display:flex;gap:20px;flex:1;min-height:0;margin-top:18px">
+      <div class="card team-card">
+        <div class="card-h"><h3>参与成员 Contributors</h3><span class="note">按 agent 归属 / by actor</span></div>
+        <table class="tbl">
+          <colgroup><col style="width:120px"><col><col style="width:64px"><col style="width:64px"><col style="width:64px"></colgroup>
+          <tr><th>成员 <em>member</em></th><th>类型 <em>kind</em></th><th style="text-align:right">任务</th><th style="text-align:right">会话</th><th style="text-align:right">时长</th></tr>
+          <tr><td><b>lesismal</b></td><td class="small" style="color:var(--muted)">人 Human</td><td class="mono">27</td><td class="mono">25</td><td class="mono">102m</td></tr><tr><td><b>dsh</b></td><td class="small" style="color:var(--muted)">Agent</td><td class="mono">14</td><td class="mono">18</td><td class="mono">85m</td></tr><tr><td><b>claude-code</b></td><td class="small" style="color:var(--muted)">Agent</td><td class="mono">12</td><td class="mono">7</td><td class="mono">17m</td></tr>
+        </table>
+        <div class="sub-h">最近会话 Recent sessions</div>
+        <div class="sess"><span class="sdot"></span><div><b>在真实 Codex/Gemini/Hermes 中手测核心流程</b><span>agent:dsh · 12-10 20:03</span></div></div><div class="sess"><span class="sdot"></span><div><b>报告 deck 视觉重设计 report 生成的 HTML deck UI 太差，重新设计视觉与…</b><span>agent:dsh · 12-10 20:03</span></div></div>
+        <div class="del-note" style="margin-top:auto"><span>人类与 agent 并行工作</span><span>sessions 50</span></div>
+      </div>
+      <div class="card tok-card">
+        <div class="card-h"><h3>Token 结构 Token mix</h3><span class="note">259.7M total</span></div>
+        <div class="tok-group"><div class="tok-title">按 agent</div><div class="tok-row"><span class="nm">dsh</span><span class="bar"><i style="width:61.2%;background:var(--accent)"></i></span><span class="v"><b>158.9M</b> · 61%</span></div><div class="tok-row"><span class="nm">claude-code</span><span class="bar"><i style="width:38.8%;background:var(--accent)"></i></span><span class="v"><b>100.9M</b> · 39%</span></div></div>
+        <div class="tok-group"><div class="tok-title">按模块 · Top 5</div><div class="tok-row"><span class="nm">未归属</span><span class="bar"><i style="width:100.0%;background:var(--review)"></i></span><span class="v"><b>108.0M</b> · 42%</span></div><div class="tok-row"><span class="nm">internal/cli</span><span class="bar"><i style="width:58.0%;background:var(--review)"></i></span><span class="v"><b>62.6M</b> · 24%</span></div><div class="tok-row"><span class="nm">internal/report</span><span class="bar"><i style="width:20.2%;background:var(--review)"></i></span><span class="v"><b>21.8M</b> · 8%</span></div><div class="tok-row"><span class="nm">internal/store</span><span class="bar"><i style="width:19.0%;background:var(--review)"></i></span><span class="v"><b>20.5M</b> · 8%</span></div><div class="tok-row"><span class="nm">content</span><span class="bar"><i style="width:11.8%;background:var(--review)"></i></span><span class="v"><b>12.8M</b> · 5%</span></div></div>
+        <div class="tok-group"><div class="tok-title">按天 Daily</div><div class="daily"><div class="dcol"><b>100.9M</b><span class="db" style="height:42px"></span><em>12-05</em></div><div class="dcol"><b>89.2M</b><span class="db" style="height:37px"></span><em>12-09</em></div><div class="dcol"><b>69.7M</b><span class="db" style="height:29px"></span><em>12-10</em></div></div></div>
+      </div>
+    </div></div></div><div class="foot"><span>wd2law · 进度报告 · 2026-12-10 · lesismal</span><span class="pg">06 / 07</span></div></section><section class="slide"><div class="pad"><div class="head"><div class="kicker">风险与关注 Risks</div><h1 class="title">0 延期 · 0 阻塞，3 项待跟进</h1><p class="lede">Nothing is overdue or blocked. Three items need attention before M5 can close and v1.7 can be planned.</p></div><div class="body"><div class="stats">
+      <div class="stat"><b>0</b><span class="lab">延期 <em>overdue</em></span></div>
+      <div class="stat"><b>0</b><span class="lab">阻塞 <em>blocked</em></span></div>
+      <div class="stat"><b>1</b><span class="lab">进行中 <em>in progress</em></span></div>
+      <div class="stat"><b>26</b><span class="lab">决策记录 <em>decisions</em></span></div>
+    </div>
+    <div class="watch-grid">
+      <div class="watch-card">
+        <div class="wbadge">1</div>
+        <h4>M5-T04 手测依赖真实 agent 环境</h4>
+        <p>需在 Codex / Gemini / Hermes 各跑一遍核心流程，结论决定 M5 能否关闭。</p>
+        <div class="wact">动作：三个 agent 各跑一遍 init → start → done → save → report</div>
+        <div class="wmeta"><span>进行中</span><span>@lesismal</span><span>截止 12-15</span></div>
+      </div>
+      <div class="watch-card">
+        <div class="wbadge" style="background:var(--doing-soft);color:var(--doing)">2</div>
+        <h4>M5 里程碑关闭</h4>
+        <p>7 / 8 完成，剩 M5-T04；关闭前确认工作区跨仓库流程无回归。</p>
+        <div class="wact">动作：手测通过后 close M5，归档工作区</div>
+        <div class="wmeta"><span>截止 12-31</span><span>剩余 1 项</span></div>
+      </div>
+      <div class="watch-card">
+        <div class="wbadge" style="background:var(--todo-soft);color:var(--todo)">3</div>
+        <h4>下一阶段范围待规划</h4>
+        <p>M0–M9 已全部交付，v1.7 的目标、里程碑与排期尚未确定。</p>
+        <div class="wact">动作：立项并拆解 v1.7 里程碑</div>
+        <div class="wmeta"><span>待定</span><span>建议 12 月底前启动</span></div>
+      </div>
+    </div>
+    <div class="close-band"><b>结论</b><span>项目进入收尾阶段：完成 M5-T04 手测后关闭 M5，随后启动 v1.7 规划。</span><span class="r">26 条决策 · 截至 2026-12-10</span></div></div></div><div class="foot"><span>wd2law · 进度报告 · 2026-12-10 · lesismal</span><span class="pg">07 / 07</span></div></section></div>
+<div id="nav"><div></div></div><div id="hint">← → · F · T · P</div>
+<script>
+(function(){
+var s=[].slice.call(document.querySelectorAll('.slide')),i=0,root=document.documentElement;
+var st=localStorage.getItem('wd2law-ui-theme');if(st==='dark'||location.search.indexOf('theme=dark')>=0)root.classList.add('dark');
+function fit(){var k=Math.min(innerWidth/1280,innerHeight/720);s.forEach(function(x){x.style.transform='scale('+k+')'})}
+function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach(function(x,k){x.classList.toggle('on',k===i)});
+var bar=document.querySelector('#nav>div');if(bar)bar.style.width=((i+1)/s.length*100)+'%';history.replaceState(null,'','#'+(i+1))}
+addEventListener('keydown',function(e){var k=e.key;
+if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter')go(i+1);
+else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace')go(i-1);
+else if(k==='Home')go(0);else if(k==='End')go(s.length-1);
+else if(k==='f'||k==='F'){if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen()}
+else if(k==='t'||k==='T'){root.classList.toggle('dark');localStorage.setItem('wd2law-ui-theme',root.classList.contains('dark')?'dark':'light')}
+else if(k==='p'||k==='P')print()});
+addEventListener('click',function(e){if(e.target.closest('a'))return;go(e.clientX>innerWidth/3?i+1:i-1)});
+setTimeout(function(){var h=document.getElementById('hint');if(h)h.classList.add('off')},4500);
+addEventListener('resize',fit);fit();go((parseInt(location.hash.slice(1))||1)-1);
+})();
+</script></body></html>

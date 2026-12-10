@@ -13,18 +13,16 @@
 - **Token accounting.** `wd2law tokens` reads Claude Code, Codex, DeepSeek Harness and Hermes logs on your machine (counts only, never content). It breaks usage down by person, agent, model, code module, milestone, task and day, with optional cost estimates.
 - **Several repos as one.** A workspace (`wd2law workspace`) lists member repos, so `status`, `context` and `report` view them together and `wd2law start <member>` starts work in one of them from the workspace root.
 - **Cheap on tokens.** About 5 lines of workflow rules, 2 skills that load details only when needed, and short command prompts. The CLI prints only what the agent needs (`wd2law context`), and it computes all numbers and charts itself.
-- **Slide-ready reports.** `wd2law report` writes a 16:9 HTML deck with these slides:
-  - KPIs
-  - milestone flow
-  - Gantt chart (plan vs actual)
-  - burndown
-  - task table
-  - contributions (people and agents)
-  - token usage
-  - teams (`wd2law team`): pipeline, where tasks stand, and each member's time, hand-offs, reviews and tokens
-  - risks
-  - summary
-  - period comparison (`--compare`)
+- **Slide-ready reports.** `wd2law report` writes a 16:9 HTML deck with these pages:
+  - cover: period, scope and overall completion
+  - executive summary: the conclusion, four KPIs, the remaining-work sparkline and next steps
+  - milestone scorecard: status, progress, delivery and slip for every milestone
+  - current milestone schedule: due date versus actual completion, one row per task
+  - delivery table: open work plus the most recent completions
+  - team and spend: contributors, open sessions, and tokens by agent, module and day
+  - risks and next steps: what needs attention, and a closing takeaway
+  - team pages (`wd2law team`) when there is team data: pipeline, where tasks stand, and each member's time, hand-offs, reviews and tokens
+  - period comparison (`--compare`) as deltas on the summary page
 
   It also writes each chart as an SVG for PowerPoint, the deck itself as a native `.pptx` with editable shapes (`--format pptx`), plus Markdown/Mermaid and CSV.
 
