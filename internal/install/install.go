@@ -45,12 +45,13 @@ var Adapters = []Adapter{
 		PSkills: ".dsh/skills", PCommands: ".dsh/skills",
 		Note: "the / menu shows /wd2law and the daily commands; any other command runs as /wd2law <command>"},
 	// T3 Code is a control plane whose threads run Claude Code, Codex and other
-	// agents. It has no skills dir of its own, but it lists the cross-agent
-	// ~/.agents/skills, so the workflow reaches its threads there; commands ship
-	// inside the wd2law skill like Hermes.
-	{Name: "t3", Detect: ".t3", Skills: ".agents/skills", Format: "md",
-		PSkills: ".agents/skills",
-		Note:    "skills land in the cross-agent ~/.agents/skills that T3 Code lists; commands live inside the wd2law skill: say \"wd2law-<name>\""},
+	// agents. With the Antigravity provider its threads load global skills from
+	// ~/.gemini/config/skills and the project's .gemini/skills, so the workflow
+	// lands there; commands ship inside the wd2law skill like Hermes. Claude and
+	// Codex providers read their own adapters.
+	{Name: "t3", Detect: ".t3", Skills: ".gemini/config/skills", Format: "md",
+		PSkills: ".gemini/skills",
+		Note:    "skills land in ~/.gemini/config/skills, which T3 Code's Antigravity threads load; commands live inside the wd2law skill: say \"wd2law-<name>\""},
 	{Name: "generic", Note: "skills and commands under ~/.wd2law/skills; point your agent's rules at them"},
 }
 

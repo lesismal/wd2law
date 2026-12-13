@@ -36,19 +36,19 @@ func TestInstallAll(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".hermes/skills/wd2law/wd2law/commands/done.md")); err != nil {
 		t.Fatal("hermes: commands should live inside the skill")
 	}
-	// T3 Code lists the cross-agent ~/.agents/skills; its commands stay
-	// readable inside the skill, like Hermes.
+	// T3 Code's Antigravity threads load global skills from ~/.gemini/config/skills;
+	// its commands stay readable inside the skill, like Hermes.
 	if a, ok := Find("t3code"); !ok || a.Name != "t3" {
 		t.Fatal("t3 alias")
 	}
-	if _, err := os.Stat(filepath.Join(home, ".agents/skills/wd2law/SKILL.md")); err != nil {
-		t.Fatal("t3: skills should land in the cross-agent dir T3 lists")
+	if _, err := os.Stat(filepath.Join(home, ".gemini/config/skills/wd2law/SKILL.md")); err != nil {
+		t.Fatal("t3: skills should land in the Antigravity global dir T3 loads")
 	}
-	if b, err := os.ReadFile(filepath.Join(home, ".agents/skills/wd2law/commands/done.md")); err != nil ||
+	if b, err := os.ReadFile(filepath.Join(home, ".gemini/config/skills/wd2law/commands/done.md")); err != nil ||
 		strings.HasPrefix(string(b), "---") || strings.Contains(string(b), "$ARGUMENTS") {
 		t.Fatalf("t3: commands must stay readable inside the skill: %s %v", b, err)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".agents/skills/wd2law-report/SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(home, ".gemini/config/skills/wd2law-report/SKILL.md")); err != nil {
 		t.Fatal("t3: the report skill should be installed too")
 	}
 	// DeepSeek Harness: the / menu lists the main skill and the daily commands
