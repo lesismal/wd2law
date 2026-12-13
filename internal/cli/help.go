@@ -35,7 +35,7 @@ var usageZh = map[string]string{
 	"rules":     "sync   重新渲染 CLAUDE.md / AGENTS.md / GEMINI.md 中的托管块",
 	"clean":     "[--days 14] [--dry-run]   归档过期会话，清理本地状态",
 	"retro":     "[--since D] [--until D] [--apply] [--json]   复盘一段时间：从实际发生的事（验证、验收标准、证据、提交、超期）提出项目规则；--apply 写入项目规则并同步",
-	"install":   "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,generic] [--project] [--force] [--dry-run] [--verbose] [--hooks] [--git-hooks]   （默认：本机已发现的 agent）",
+	"install":   "[--agent claude,codex,gemini,cursor,opencode,pi,hermes,dsh,t3,generic] [--project] [--force] [--dry-run] [--verbose] [--hooks] [--git-hooks]   （默认：本机已发现的 agent）",
 	"uninstall": "[--agent a,b] [--project] [--git-hooks]   只移除 wd2law 安装的文件和 hooks",
 	"hook":      "session-start | pre-compact | stop | post-commit | prepare-commit-msg <file> [source]   由 agent/git hook 调用（install --hooks / --git-hooks）；只输出 agent 需要看到的内容",
 	"update":    "[--dry-run] [--version vX.Y.Z] [--self-only | --no-self] [--all] [--json]   升级 wd2law，更新 agent 的安装，再更新本项目的数据和规则块（--all：本机注册的所有项目）",

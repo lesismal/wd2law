@@ -50,7 +50,7 @@ git clone https://github.com/lesismal/wd2law && cd wd2law && sh install.sh
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | 说 `wd2law-<name>` | `~/.hermes/skills/wd2law` |
 | DeepSeek Harness（CLI 和 Desktop） | `/wd2law` + 常用命令；其余用 `/wd2law <command>` | `~/.dsh/skills` |
-| T3 Code | —（控制面：它的会话里跑 Claude Code、Codex 等，skill 由那些 agent 提供） | `wd2law load --agent t3` 加入项目（`t3 project add`） |
+| T3 Code | 说 `wd2law-<name>`（命令装在 skill 里） | `~/.agents/skills`（T3 会列出的跨 agent 目录）；`wd2law load --agent t3` 加入项目 |
 
 ### 更新
 

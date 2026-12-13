@@ -5,7 +5,7 @@ layout: default
 
 # wd2law
 
-**w**or**d** **to** **law** —— 面向 AI 编程 agent 的项目管理工具。一个小巧的 Go CLI，加上几个 skill 和斜杠命令，让 Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi、Hermes 和 DeepSeek Harness 使用同一套工作流：roadmap → dev-plan → 工作 session → 交接 → 完成 → 报告。
+**w**or**d** **to** **law** —— 面向 AI 编程 agent 的项目管理工具。一个小巧的 Go CLI，加上几个 skill 和斜杠命令，让 Claude Code、Codex、Gemini CLI、Cursor、OpenCode、pi、Hermes、DeepSeek Harness 和 T3 Code 使用同一套工作流：roadmap → dev-plan → 工作 session → 交接 → 完成 → 报告。
 
 [English](index.html) · [GitHub](https://github.com/lesismal/wd2law) · [数据规格](spec.zh-CN.html) · [Data spec](spec.html)
 

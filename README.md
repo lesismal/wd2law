@@ -50,7 +50,7 @@ The script builds the CLI with Go 1.25+ and runs `wd2law install`. That command 
 | pi | `/wd2law-*` | `~/.pi/agent/skills` |
 | Hermes | say `wd2law-<name>` | `~/.hermes/skills/wd2law` |
 | DeepSeek Harness (CLI and Desktop) | `/wd2law` + daily commands; the rest run as `/wd2law <command>` | `~/.dsh/skills` |
-| T3 Code | — (a control plane: its threads run Claude Code, Codex and others, which bring their own skills) | `wd2law load --agent t3` adds the projects (`t3 project add`) |
+| T3 Code | say `wd2law-<name>` (commands ship inside the skill) | `~/.agents/skills` (the cross-agent root T3 lists); `wd2law load --agent t3` adds its projects |
 
 ### Update
 

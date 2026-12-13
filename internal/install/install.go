@@ -44,6 +44,13 @@ var Adapters = []Adapter{
 	{Name: "dsh", Detect: ".dsh", Skills: ".dsh/skills", Commands: ".dsh/skills", Format: "dsh",
 		PSkills: ".dsh/skills", PCommands: ".dsh/skills",
 		Note: "the / menu shows /wd2law and the daily commands; any other command runs as /wd2law <command>"},
+	// T3 Code is a control plane whose threads run Claude Code, Codex and other
+	// agents. It has no skills dir of its own, but it lists the cross-agent
+	// ~/.agents/skills, so the workflow reaches its threads there; commands ship
+	// inside the wd2law skill like Hermes.
+	{Name: "t3", Detect: ".t3", Skills: ".agents/skills", Format: "md",
+		PSkills: ".agents/skills",
+		Note:    "skills land in the cross-agent ~/.agents/skills that T3 Code lists; commands live inside the wd2law skill: say \"wd2law-<name>\""},
 	{Name: "generic", Note: "skills and commands under ~/.wd2law/skills; point your agent's rules at them"},
 }
 
@@ -56,8 +63,8 @@ func Find(name string) (Adapter, bool) {
 		name = "gemini"
 	case "deepseek", "deepseek-harness", "dsh-desktop", "deepseek-harness-desktop":
 		name = "dsh"
-	case "t3", "t3code", "t3-code":
-		name = "codex" // T3 Code drives Codex/Claude; their adapters apply
+	case "t3code", "t3-code":
+		name = "t3"
 	}
 	for _, a := range Adapters {
 		if a.Name == name {

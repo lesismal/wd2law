@@ -5,7 +5,7 @@ layout: default
 
 # wd2law
 
-**w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi, Hermes and DeepSeek Harness the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
+**w**or**d** **to** **law** — project management for AI coding agents. A small Go CLI plus a few skills and slash commands that give Claude Code, Codex, Gemini CLI, Cursor, OpenCode, pi, Hermes, DeepSeek Harness and T3 Code the same workflow: roadmap → dev-plan → work sessions → handoff → done → report.
 
 [简体中文](zh.html) · [GitHub](https://github.com/lesismal/wd2law) · [Data spec](spec.html) · [数据规格](spec.zh-CN.html)
 
