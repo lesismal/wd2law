@@ -51,7 +51,7 @@ var Adapters = []Adapter{
 	// Codex providers read their own adapters.
 	{Name: "t3", Detect: ".t3", Skills: ".gemini/config/skills", Format: "md",
 		PSkills: ".gemini/skills",
-		Note:    "skills land in ~/.gemini/config/skills, which T3 Code's Antigravity threads load; commands live inside the wd2law skill: say \"wd2law-<name>\""},
+		Note:    "skills land in ~/.gemini/config/skills, which T3 Code's Antigravity threads load; every command is a skill there (wd2law-<name>)"},
 	{Name: "generic", Note: "skills and commands under ~/.wd2law/skills; point your agent's rules at them"},
 }
 
@@ -193,6 +193,14 @@ func Plan(a Adapter, root string) ([]File, error) {
 		}
 		b, _ := fs.ReadFile(content.FS, path.Join("commands", c.Name()))
 		name := strings.TrimSuffix(c.Name(), ".md")
+		// T3 Code lists skills in its slash menu and has no command dir of its
+		// own, so every command also becomes a skill the composer suggests. A
+		// real skill of the same name (wd2law-report) keeps its own directory.
+		if a.Name == "t3" && skillRoot != "" {
+			if _, err := fs.Stat(content.FS, path.Join("skills", name, "SKILL.md")); err != nil {
+				out = append(out, File{filepath.Join(skillRoot, name, "SKILL.md"), t3CommandSkill(b, name)})
+			}
+		}
 		if embedCmds && skillRoot != "" {
 			out = append(out, File{filepath.Join(skillRoot, "wd2law", "commands", strings.TrimPrefix(name, "wd2law-")+".md"),
 				Convert(b, "md-plain", "")})
@@ -284,6 +292,15 @@ func Convert(b []byte, format, skillHint string) []byte {
 		return b
 	}
 	return []byte(front + body)
+}
+
+// t3CommandSkill renders a command as a T3 Code skill entry. T3 suggests
+// skills by name in the composer and has no command dir of its own.
+func t3CommandSkill(b []byte, name string) []byte {
+	_, desc, body := splitFront(b)
+	body = strings.ReplaceAll(body, " $ARGUMENTS", "")
+	body = strings.ReplaceAll(body, "$ARGUMENTS", "")
+	return []byte(fmt.Sprintf("---\nname: %s\ndescription: %q\n---\n%s\n", name, desc, strings.TrimSpace(body)))
 }
 
 // dshCommand renders a command as a DeepSeek Harness flat skill that only the

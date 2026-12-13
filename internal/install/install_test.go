@@ -51,6 +51,14 @@ func TestInstallAll(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".gemini/config/skills/wd2law-report/SKILL.md")); err != nil {
 		t.Fatal("t3: the report skill should be installed too")
 	}
+	// T3 suggests skills, not commands: every command becomes a skill entry.
+	for _, c := range []string{"start", "done", "plan"} {
+		b, err := os.ReadFile(filepath.Join(home, ".gemini/config/skills/wd2law-"+c+"/SKILL.md"))
+		if err != nil || !strings.HasPrefix(string(b), "---\nname: wd2law-"+c+"\ndescription: ") ||
+			strings.Contains(string(b), "$ARGUMENTS") {
+			t.Fatalf("t3 command skill %s: %s %v", c, b, err)
+		}
+	}
 	// DeepSeek Harness: the / menu lists the main skill and the daily commands
 	// only; every other command ships as a doc inside the skill bundle.
 	dsh, err := os.ReadFile(filepath.Join(home, ".dsh/skills/wd2law-done.md"))
