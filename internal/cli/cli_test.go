@@ -1043,6 +1043,27 @@ func TestContinue(t *testing.T) {
 	}
 }
 
+// Independent next items are work for the agent's own native subagents, started
+// in the same turn; one item, or dependent steps, get no fan-out hint.
+func TestContinueFanoutHint(t *testing.T) {
+	h := newHarness(t)
+	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")
+	if err := os.WriteFile(filepath.Join(h.root, "plan.md"), []byte(outline), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.run("2026-12-01T09:05", "plan", "import", filepath.Join(h.root, "plan.md"))
+	h.run("2026-12-01T10:00", "continue")
+	h.run("2026-12-01T10:10", "note", "split", "--next", "tests;docs")
+	out := h.run("2026-12-01T10:11", "continue")
+	if !strings.Contains(out, "native sub-agent") || !strings.Contains(out, "same turn") {
+		t.Fatalf("continue should fan independent next items out to native subagents:\n%s", out)
+	}
+	h.run("2026-12-01T10:12", "note", "one", "--next", "review")
+	if out := h.run("2026-12-01T10:13", "continue"); strings.Contains(out, "native sub-agent") {
+		t.Fatalf("one next item should not fan out:\n%s", out)
+	}
+}
+
 func TestSessionIDsUniqueAcrossWorktrees(t *testing.T) {
 	h := newHarness(t)
 	h.run("2026-12-01T09:00", "init", "--lang", "en", "--conv", "verify=false")

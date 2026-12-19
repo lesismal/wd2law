@@ -85,7 +85,7 @@ wd2law done ["summary"]      # verify and finish the task, save the handoff, lis
 wd2law status                # progress overview
 wd2law clean                 # archive closed and stale sessions, remove temp files
 wd2law team [M|task] ["goal"]  # lead a team: this session becomes the lead of member sessions
-wd2law spawn <member|role>   # in a team: have your own agent start a member instead of wd2law
+wd2law spawn <member|role>   # in a team: your own agent's native subagent starts a member instead of wd2law
 wd2law loop [M|task] ["goal"]  # run a team with no lead agent: wd2law merges, staffs roles, restarts agents
 wd2law want "requirement"    # add a requirement to the queue the loop works through
 wd2law load                  # after switching agent or account: add every registered project to Claude environments, Codex projects, DeepSeek Harness workspaces
@@ -150,7 +150,7 @@ wd2law workspace init --name acme   # a directory of repos: add them, then view 
 ```bash
 wd2law team M3 "export feature" --pipeline impl,review   # lead session + team TM1
 wd2law team staff                           # worktrees, branches and briefs for the ready tasks; no agent started
-wd2law spawn dev1                           # your own agent starts each member (sub-agent / new session) with its brief
+wd2law spawn dev1                           # your own agent's native subagent starts a member with its brief
 wd2law team inbox --wait 10m                # messages and what waits on the lead
 wd2law team merge                           # no-ff, dependency order; conflict or failed tests → undone, task sent back
 wd2law done "export shipped"                # closes the team: members stopped, records imported, worktrees removed
@@ -158,13 +158,13 @@ wd2law done "export shipped"                # closes the team: members stopped, 
 
 A task that waits on another repo (`--deps api:M1-T03`) is not handed to a member until that repo finishes it, then turns ready by itself; `team status` and `loop status` name the one command that works the other repo (`wd2law -C ../api start M1-T03`). A team started with a milestone also takes in tasks added to it later, so a growing plan needs no `team add`.
 
-`team staff` creates `host` members: wd2law prepares the worktree, branch, assignment and brief, and the lead's own agent starts each one, so a member inherits the lead's preset and tools (it cannot start sub-agents itself) and does the whole task in its worktree.
+`team staff` creates `host` members: wd2law prepares the worktree, branch, assignment and brief, and the lead's own agent starts each one with its **native subagent tool** — all the waiting briefs in the same turn, so they run concurrently (DeepSeek Harness `subagent`, `name` = member id; Claude Code's Agent tool; Codex subagents; Gemini CLI subagents; Hermes `delegate_task(tasks=[...])`). A member inherits the lead's preset and tools and does the whole task in its worktree. Use a new session or terminal only when the agent has no subagent tool.
 
 Members run `wd2law team join TM1 dev1` (or just `wd2law start` when wd2law launched them), commit on their task branch and finish their stage with `wd2law done`: the task moves on to the next role's member, and finally to the lead's merge queue. Reviewers and testers pass with `wd2law done` or send back with `wd2law team review <task> --changes "..."`. Members message each other directly (`wd2law team msg rev1 "..."`, copied to the lead) or the lead. Only the lead writes the plans: members' progress reaches its records whenever wd2law runs there. Details: [team reference](content/skills/wd2law/references/team.md).
 
 ### Loop: long-running teams and a requirement queue
 
-`wd2law loop` runs a team without a lead agent. The driver is a plain loop (no tokens while it waits): it merges what passed every stage, adds members for roles that have work, and starts their agents, each process doing one task stage with a fresh brief. Failing agents are retried with backoff and halted after a few failed turns. Work lands on `loop/TM<n>`; `wd2law loop land` merges it into your branch when you say so.
+`wd2law loop` runs a team without a lead agent. The driver is a plain loop (no tokens while it waits): it merges what passed every stage, adds members for roles that have work, and starts their agents, each process doing one task stage with a fresh brief. Failing agents are retried with backoff and halted after a few failed turns. Work lands on `loop/TM<n>`; `wd2law loop land` merges it into your branch when you say so. There is no agent session in a loop to start native subagents, so wd2law launches the members itself (built in for claude-code and codex); when an agent session is present, prefer `team` + `team staff`.
 
 ```bash
 wd2law want "CSV export" --prio high        # requirement R1

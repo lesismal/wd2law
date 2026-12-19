@@ -85,7 +85,7 @@ wd2law done ["总结"]         # 验证并完成任务，保存交接，列出�
 wd2law status                # 进度概览
 wd2law clean                 # 归档已关闭和过期的会话，删除临时文件
 wd2law team [M|任务] ["目标"]  # 带领团队：本 session 成为多个成员 session 的主管
-wd2law spawn <成员|角色>     # 团队中：由你自己的 agent 启动成员，而不是由 wd2law 启动
+wd2law spawn <成员|角色>     # 团队中：由你自己 agent 的原生 subagent 启动成员，而不是由 wd2law 启动
 wd2law loop [M|任务] ["目标"]  # 不需要主管 agent 的团队：由 wd2law 合并、补充角色、重启 agent
 wd2law want "需求"           # 把需求加入 loop 处理的队列
 wd2law load                  # 切换 agent 或账号后：把所有已注册项目加入 Claude 的 environment、Codex 的 project、DeepSeek Harness 的工作区
@@ -149,7 +149,7 @@ wd2law workspace init --name acme   # 在一个放仓库的目录里：加入成
 ```bash
 wd2law team M3 "导出功能" --pipeline impl,review   # 主管 session + 团队 TM1
 wd2law team staff                           # 按就绪任务建好 worktree、分支和简报，不启动 agent
-wd2law spawn dev1                           # 由你自己的 agent 按简报启动成员（子 agent / 新 session）
+wd2law spawn dev1                           # 由你 agent 的原生 subagent 按简报启动一个成员
 wd2law team inbox --wait 10m                # 消息，以及等待主管处理的事
 wd2law team merge                           # no-ff，按依赖顺序；冲突或测试失败 → 撤销合并，任务退回
 wd2law done "导出功能完成"                    # 结束团队：停止成员、导入记录、移除 worktree
@@ -157,13 +157,13 @@ wd2law done "导出功能完成"                    # 结束团队：停止成�
 
 等待另一个仓库的任务（`--deps api:M1-T03`）在对方完成前不会派给成员，完成后自动就绪；`team status` 和 `loop status` 会给出在那个仓库里执行的一条命令（`wd2law -C ../api start M1-T03`）。用里程碑开始的团队还会自动纳入之后添加到该里程碑的任务，计划变长不需要 `team add`。
 
-`team staff` 建的成员是 `host` 成员：wd2law 准备好 worktree、分支、分派和简报，由主管自己的 agent 启动，成员因此继承主管的 preset 和全部工具（只是不能再开子 agent），在自己的 worktree 里做完整任务。
+`team staff` 建的成员是 `host` 成员：wd2law 准备好 worktree、分支、分派和简报，由主管自己的 agent 用**原生 subagent 工具**启动 —— 同一轮里启动所有等待的简报，让它们并发运行（DeepSeek Harness `subagent`，`name` 用成员 id；Claude Code 的 Agent 工具；Codex subagents；Gemini CLI subagents；Hermes `delegate_task(tasks=[...])`）。成员继承主管的 preset 和全部工具，在自己的 worktree 里做完整任务。agent 没有 subagent 工具时才用新 session 或终端。
 
 成员运行 `wd2law team join TM1 dev1`（由 wd2law 启动的成员直接 `wd2law start` 即可），在任务分支上提交，用 `wd2law done` 结束本阶段：任务交给下一个角色的成员，最后进入主管的合并队列。review 和测试成员用 `wd2law done` 通过，用 `wd2law team review <任务> --changes "..."` 退回。成员之间可以直接发消息（`wd2law team msg rev1 "..."`，默认抄送主管），也可以发给主管。计划只由主管写入：成员的进展在主管那边运行 wd2law 时记入记录。详见[团队参考](content/skills/wd2law/references/team.md)。
 
 ### Loop：长时间运行的团队与需求队列
 
-`wd2law loop` 运行一个不需要主管 agent 的团队。驱动器是普通的循环（等待时不花 token）：合并通过所有阶段的任务，为有工作的角色添加成员，并启动它们的 agent，每个进程用新的简报只做一个任务阶段。失败的 agent 按退避重试，连续失败几次后暂停。工作合到 `loop/TM<n>`；你同意后用 `wd2law loop land` 合入你的分支。
+`wd2law loop` 运行一个不需要主管 agent 的团队。驱动器是普通的循环（等待时不花 token）：合并通过所有阶段的任务，为有工作的角色添加成员，并启动它们的 agent，每个进程用新的简报只做一个任务阶段。失败的 agent 按退避重试，连续失败几次后暂停。工作合到 `loop/TM<n>`；你同意后用 `wd2law loop land` 合入你的分支。loop 里没有 agent session 去启动原生 subagent，所以由 wd2law 自己启动成员（claude-code 和 codex 有内置模板）；有 agent session 时优先用 `team` + `team staff`。
 
 ```bash
 wd2law want "CSV 导出" --prio high           # 需求 R1

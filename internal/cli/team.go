@@ -14,7 +14,7 @@ import (
 
 func init() {
 	reg("team", `[<M>|<task>...] ["goal"] [--mode team|router] [--pipeline impl,review,test] [--auto] [--branch B] [--roles impl:2,review] | staff [--roles impl:2,review] [--agent A] [--model M] | add <role> [--name N] [--task IDs] [--agent A] [--model M] [--host] | assign <task> <member> [--stage S] | status [--json] | msg <member|lead|@all> "text" [--re N] | inbox [--all] [--wait 10m] | next | review <task> --approve | --changes "why" | merge [<task>...] [--dry-run] [--no-verify --reason T] | brief <member> | wake <member> | join <TM> <member> | stop <member> [--keep-worktree] | close ["summary"] [--force]   lead a team of agent sessions: no action starts (or resumes) the lead session; members implement, review and test tasks in their own worktrees; the lead merges`, cmdTeam)
-	reg("spawn", `<member|role> [--task IDs] [--name N] [--agent A] [--model M]   have your own agent start a team member (a sub-agent or new session in the member's worktree) instead of wd2law starting it in the background; prints the brief to give it`, cmdSpawn)
+	reg("spawn", `<member|role> [--task IDs] [--name N] [--agent A] [--model M]   have your own agent's native subagent (or a new session in the member's worktree) start a team member instead of wd2law starting it in the background; prints the brief to give it`, cmdSpawn)
 }
 
 var teamActions = []string{"staff", "add", "assign", "status", "msg", "inbox", "next", "review", "merge", "brief", "wake", "join", "stop", "close"}
@@ -373,8 +373,8 @@ func teamLead(e *Env) error {
 		e.printf("⚠ %s\n", w)
 	}
 	printTasks(e, lt)
-	e.printf("%s\n", e.t("next: `wd2law team staff` builds the members the ready tasks need; start each one with your own agent (the brief it prints is the subagent prompt, in the member's worktree):",
-		"下一步：`wd2law team staff` 按就绪任务组建成员；然后用你自己的 agent 启动每个成员（打印出的简报就是 subagent 的 prompt，工作目录为成员的 worktree）："))
+	e.printf("%s\n", e.t("next: `wd2law team staff` builds the members the ready tasks need; start the briefs it prints with your own agent's native sub-agent tool, all in the same turn so they run concurrently:",
+		"下一步：`wd2law team staff` 按就绪任务组建成员；用它打印的简报，在你自己 agent 的原生 subagent 里同一轮一起启动（并发运行）："))
 	return nil
 }
 
@@ -755,6 +755,10 @@ func teamStaff(e *Env, s *store.Store) error {
 		return nil
 	}
 	e.printf("%s %s\n", e.t("staffed:", "已组建："), strings.Join(added, ", "))
+	if len(added) > 1 {
+		e.printf("%s\n", e.t(fmt.Sprintf("start all %d staffed members in the same turn with your agent's native sub-agent tool: they run concurrently — don't wait for one to finish before starting the next", len(added)),
+			fmt.Sprintf("用你 agent 的原生 subagent 在同一轮里启动这 %d 个成员：它们会并发运行，不要等一个做完再启动下一个", len(added))))
+	}
 	for _, id := range added {
 		m := lt.member(id)
 		e.printf("%s %s (%s, %s) · %s · %s %s\n", e.t("member", "成员"), m.ID, m.Role, m.Agent, m.Worktree, e.t("branch", "分支"), m.Branch)
@@ -846,8 +850,8 @@ func cmdSpawn(e *Env) error {
 
 func printHostSpawn(e *Env, s *store.Store, lt *liveTeam, m *liveMember) {
 	path := filepath.Join(liveDir(s, lt.ID), "briefs", m.ID+".md")
-	e.printf("%s\n", e.t(fmt.Sprintf("Start %s with your own agent: open a sub-agent or a new session whose working directory is %s (DeepSeek Harness: `subagent` with `cwd` there and `name` set to the member id; Claude Code: a subagent or new session there; any other agent: a new terminal there), give it the brief below verbatim as its prompt (saved at %s), and start it as a full agent — same preset and tools, nothing trimmed — so it edits, runs tests and commits in its worktree:", m.ID, m.Worktree, path),
-		fmt.Sprintf("用你自己的 agent 启动 %s：新开一个子 agent 或新 session，工作目录为 %s（DeepSeek Harness：用 `subagent`，`cwd` 设为该目录、`name` 用成员 id；Claude Code：在那里开子 agent 或新 session；其他 agent：在那里开新终端），把下面的简报原文作为它的 prompt（已保存在 %s），并按完整 agent 启动它——同样的 preset 和工具，不要裁剪——让它能在自己的 worktree 里改代码、跑测试、提交：", m.ID, m.Worktree, path)))
+	e.printf("%s\n", e.t(fmt.Sprintf("Start %s now with your own agent's native sub-agent tool: the brief below is its prompt (saved at %s), and its first command `cd`s into %s. DeepSeek Harness: `subagent`, `name` = the member id (no `cwd` argument). Claude Code: the Agent tool. Codex: subagents. Gemini CLI: subagents (`@generalist`). Hermes: `delegate_task`. Any other agent: its own subagent/task tool, else a new session in that worktree. Give it the full agent — same preset and tools, nothing trimmed — so it edits, runs tests and commits in its worktree. Start every staffed member that is waiting in the same turn, so they run concurrently — don't wait for one to finish before starting the next.", m.ID, path, m.Worktree),
+		fmt.Sprintf("现在就用你自己 agent 的原生 subagent 工具启动 %s：下面的简报就是它的 prompt（已保存在 %s），第一条命令会 cd 到 %s。DeepSeek Harness：`subagent`，`name` 用成员 id（没有 `cwd` 参数）。Claude Code：Agent 工具。Codex：subagents。Gemini CLI：subagents（`@generalist`）。Hermes：`delegate_task`。其他 agent：它自己的 subagent/task 工具，否则在该 worktree 开新 session。给它完整的 agent —— 同样的 preset 和工具，不要裁剪 —— 让它能在自己的 worktree 里改代码、跑测试、提交。等待启动的成员要在同一轮里一起启动，让它们并发运行，不要等一个做完再启动下一个。", m.ID, path, m.Worktree)))
 	b, _ := os.ReadFile(path)
 	e.printf("-----\n%s-----\n", string(b))
 }
@@ -1278,8 +1282,8 @@ func leadTodo(e *Env, s *store.Store, lt *liveTeam) []string {
 					"%s 在等另一个仓库的 %s [%s]：%s"), t.ID, d, st, crossRepoCmd(s, d)))
 			}
 		case t.Owners[t.Stage] == "" && !lt.Auto:
-			out = append(out, fmt.Sprintf(e.t("%s (%s) has no member: `wd2law team staff` builds one from the ready tasks, then start it with your own agent",
-				"%s（%s）没有成员：`wd2law team staff` 会按就绪任务组建成员，再用你自己的 agent 启动"), t.ID, t.Stage))
+			out = append(out, fmt.Sprintf(e.t("%s (%s) has no member: `wd2law team staff` builds one from the ready tasks; start its brief with your own agent's native subagent tool — all waiting briefs in the same turn",
+				"%s（%s）没有成员：`wd2law team staff` 会按就绪任务组建成员；用你自己 agent 的原生 subagent 同一轮启动所有等待的简报"), t.ID, t.Stage))
 		}
 	}
 	if len(merge) > 0 {

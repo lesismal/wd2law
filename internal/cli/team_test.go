@@ -441,7 +441,8 @@ func TestTeamStaff(t *testing.T) {
 
 	out = h.run("2026-12-08T10:02", "team", "staff")
 	for _, want := range []string{"staffed: dev1, dev2", "member dev1 (impl", "member dev2 (impl",
-		"wd2law team join TM1 dev1", "wd2law team join TM1 dev2", "sub-agent"} {
+		"wd2law team join TM1 dev1", "wd2law team join TM1 dev2", "sub-agent",
+		"same turn", "concurrently", "no `cwd` argument"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("staff missing %q:\n%s", want, out)
 		}

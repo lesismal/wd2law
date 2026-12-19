@@ -133,6 +133,7 @@ func cmdContinue(e *Env) error {
 		if len(x.Next) > 0 {
 			e.printf("next: %s\n", strings.Join(x.Next, "; "))
 		}
+		nativeFanoutHint(e, x.Next)
 		for _, id := range x.Tasks {
 			if t, err := s.Task(id); err == nil {
 				printTaskBrief(e, t)
@@ -142,13 +143,27 @@ func cmdContinue(e *Env) error {
 	}
 	if x := resumable(s, ids); x != nil {
 		e.Args.Pos = []string{"resume", x.ID}
-		return cmdSession(e)
+		if err := cmdSession(e); err != nil {
+			return err
+		}
+		nativeFanoutHint(e, x.Next)
+		return nil
 	}
 	if text != "" {
 		e.Args.set("msg", text)
 	}
 	e.Args.Pos = append([]string{"start"}, ids...)
 	return cmdSession(e)
+}
+
+// nativeFanoutHint points out that independent next items are work for the
+// agent's own native subagents, started in the same turn so they run concurrently.
+func nativeFanoutHint(e *Env, next []string) {
+	if len(next) < 2 {
+		return
+	}
+	e.printf("%s\n", e.t(fmt.Sprintf("next has %d items: if they are independent, give each one to your own agent's native sub-agent now — start them in the same turn so they run concurrently, then fold the results back in. Keep one writer per file.", len(next)),
+		fmt.Sprintf("next 有 %d 项：互相独立的话，现在就分别交给你自己 agent 的原生 subagent —— 在同一轮里一起启动，让它们并发运行，再把结果合并回来。同一文件只留一个写者。", len(next))))
 }
 
 // resumable is your latest open or paused session that covers every task in

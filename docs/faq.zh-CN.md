@@ -52,4 +52,4 @@ layout: default
 
 结果一样：成员在自己的 worktree 里干一个任务阶段。区别只是谁拉起进程。`team add` 在你的 app 里起不来、或你想自己选模型和权限时，就用 `spawn`。
 
-`wd2law team staff` 默认走 `spawn` 这条路：按就绪任务建好 `host` 成员、打印每个成员的简报、不启动 agent，由主管自己的 agent 用完整的 preset 和工具启动它们。`team add` 留给需要 wd2law 在后台启动的成员，`loop` 用的就是它。
+`wd2law team staff` 默认走 `spawn` 这条路：按就绪任务建好 `host` 成员、打印每个成员的简报、不启动 agent，由主管自己的 agent 用它的原生 subagent 工具（DeepSeek Harness `subagent`；Claude Code 的 Agent 工具；Codex subagents；Gemini CLI subagents；Hermes `delegate_task(tasks=[...])`）、完整的 preset 和工具启动它们，并在同一轮里启动所有等待的简报，让它们并发运行。`team add` 留给需要 wd2law 在后台启动的成员，`loop` 用的就是它 —— loop 没有主管 agent session 去运行原生 subagent，所以有 agent session 时优先用 `team staff`。

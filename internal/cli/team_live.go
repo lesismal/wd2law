@@ -443,7 +443,7 @@ func launchTemplate(s *store.Store, m *liveMember) (string, error) {
 		}
 		return "codex exec --full-auto" + model + " - < {brief}", nil
 	}
-	return "", fmt.Errorf("no launch command for agent %q: set conventions.team_launch_%s (e.g. `wd2law init --conv team_launch_%s=\"<command> < {brief}\"`), or start the member from your own agent with `wd2law spawn %s`",
+	return "", fmt.Errorf("no launch command for agent %q: set conventions.team_launch_%s (e.g. `wd2law init --conv team_launch_%s=\"<command> < {brief}\"`), or start the member with your own agent's native subagent through `wd2law spawn %s`",
 		m.Agent, m.Agent, m.Agent, m.ID)
 }
 
